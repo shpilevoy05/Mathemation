@@ -1,3 +1,4 @@
+# Data-irreversible: prior group permission sets were not recorded for reversal.
 from django.db import migrations
 
 

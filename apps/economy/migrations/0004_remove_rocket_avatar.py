@@ -1,3 +1,4 @@
+# Data-irreversible: deleted Rocket inventory cannot be reconstructed safely.
 """Аватар «Ракета» уходит вместе со старым набором картинок.
 
 В новом наборе дизайна такой вещи нет, а держать в инвентаре предмет, которому

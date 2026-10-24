@@ -1,3 +1,4 @@
+# Data-irreversible: prior SMM group permissions were not recorded for reversal.
 from django.db import migrations
 
 

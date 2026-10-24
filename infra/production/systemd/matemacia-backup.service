@@ -1,0 +1,17 @@
+[Unit]
+Description=Matemacia encrypted PostgreSQL and media backup
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+WorkingDirectory=/srv/matemacia
+Environment=ENV_FILE=/srv/matemacia/.env.production
+ExecStart=/srv/matemacia/infra/production/backup.sh
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+
+[Install]
+WantedBy=multi-user.target

@@ -1,3 +1,4 @@
+# Data-irreversible: granted rewards cannot be distinguished from later grants.
 from django.db import migrations
 
 from ._streak_rewards import grant_flame_to_existing_profiles

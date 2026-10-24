@@ -32,6 +32,8 @@ jobs:
           .venv\Scripts\python.exe -m pip install -r requirements.txt
       - name: Migrations, checks and tests
         run: .\scripts\test.ps1
+      - name: Migration rollback cycle (SQLite)
+        run: .\scripts\check-migrations.ps1
 
   skills:
     runs-on: windows-latest

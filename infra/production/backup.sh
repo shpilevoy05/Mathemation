@@ -1,53 +1,163 @@
-#!/bin/sh
-# Резервная копия: дамп базы и работы учеников.
-#
-# Управляемая база провайдера уже делает свои снапшоты, но они живут в том же
-# аккаунте и по тем же правам: ошибочное удаление кластера или потеря доступа
-# уносит и их. Поэтому здесь — независимая копия, которую можно унести наружу.
-#
-# Запуск по расписанию (cron на сервере, ежедневно в 3:20):
-#   20 3 * * * /srv/matemacia/infra/production/backup.sh >> /var/log/matemacia-backup.log 2>&1
-set -eu
+#!/usr/bin/env bash
+# Daily PostgreSQL and media backup. Values are parsed from ENV_FILE as data;
+# this script never sources the file as shell code.
+set -Eeuo pipefail
+umask 077
 
-: "${BACKUP_DIR:=/srv/backups/matemacia}"
-: "${BACKUP_KEEP_DAYS:=30}"
-: "${PRIVATE_MEDIA_DIR:=/var/lib/docker/volumes/production_private-media/_data}"
 : "${ENV_FILE:=/srv/matemacia/.env.production}"
+: "${BACKUP_DIR:=}"
+: "${BACKUP_KEEP_DAYS:=}"
+: "${BACKUP_REMOTE_KEEP_DAYS:=}"
+: "${PRIVATE_MEDIA_DIR:=}"
+: "${MEDIA_DIR:=}"
+: "${BACKUP_PASSPHRASE_FILE:=}"
+: "${BACKUP_REMOTE:=}"
+: "${BACKUP_PING_URL:=}"
 
-# Пароль базы берётся из прод-окружения и не попадает ни в аргументы команды,
-# ни в историю shell: пароль в командной строке виден всем в `ps`.
-. "$ENV_FILE"
-export PGPASSWORD="$POSTGRES_PASSWORD"
-export PGSSLMODE="${POSTGRES_SSLMODE:-require}"
-[ -n "${POSTGRES_SSLROOTCERT:-}" ] && export PGSSLROOTCERT="$POSTGRES_SSLROOTCERT"
+read_env_value() {
+    local key="$1"
+    awk -v wanted="$key" '
+        /^[[:space:]]*(#|$)/ { next }
+        {
+            equals = index($0, "=")
+            if (!equals) next
+            name = substr($0, 1, equals - 1)
+            gsub(/^[[:space:]]+|[[:space:]]+$/, "", name)
+            if (name != wanted) next
+            value = substr($0, equals + 1)
+            gsub(/^[[:space:]]+|[[:space:]]+$/, "", value)
+            if (length(value) >= 2) {
+                first = substr(value, 1, 1)
+                last = substr(value, length(value), 1)
+                if ((first == "\"" && last == "\"") || (first == "\047" && last == "\047"))
+                    value = substr(value, 2, length(value) - 2)
+            }
+            print value
+            exit
+        }
+    ' "$ENV_FILE"
+}
 
-stamp=$(date +%Y%m%d-%H%M%S)
+env_default() {
+    local current="$1" key="$2" fallback="${3:-}" value
+    if [[ -n "$current" ]]; then
+        printf '%s' "$current"
+        return
+    fi
+    value="$(read_env_value "$key")"
+    printf '%s' "${value:-$fallback}"
+}
+
+if [[ ! -r "$ENV_FILE" ]]; then
+    echo "Cannot read backup environment file: $ENV_FILE" >&2
+    exit 1
+fi
+
+POSTGRES_DB="$(env_default "${POSTGRES_DB:-}" POSTGRES_DB)"
+POSTGRES_USER="$(env_default "${POSTGRES_USER:-}" POSTGRES_USER)"
+POSTGRES_PASSWORD="$(env_default "${POSTGRES_PASSWORD:-}" POSTGRES_PASSWORD)"
+POSTGRES_HOST="$(env_default "${POSTGRES_HOST:-}" POSTGRES_HOST)"
+POSTGRES_PORT="$(env_default "${POSTGRES_PORT:-}" POSTGRES_PORT 5432)"
+POSTGRES_SSLMODE="$(env_default "${POSTGRES_SSLMODE:-}" POSTGRES_SSLMODE require)"
+POSTGRES_SSLROOTCERT="$(env_default "${POSTGRES_SSLROOTCERT:-}" POSTGRES_SSLROOTCERT)"
+BACKUP_DIR="$(env_default "$BACKUP_DIR" BACKUP_DIR /srv/backups/matemacia)"
+BACKUP_KEEP_DAYS="$(env_default "$BACKUP_KEEP_DAYS" BACKUP_KEEP_DAYS 30)"
+BACKUP_REMOTE_KEEP_DAYS="$(env_default "$BACKUP_REMOTE_KEEP_DAYS" BACKUP_REMOTE_KEEP_DAYS 90)"
+PRIVATE_MEDIA_DIR="$(env_default "$PRIVATE_MEDIA_DIR" PRIVATE_MEDIA_DIR /var/lib/docker/volumes/production_private-media/_data)"
+MEDIA_DIR="$(env_default "$MEDIA_DIR" MEDIA_DIR /var/lib/docker/volumes/production_media/_data)"
+BACKUP_PASSPHRASE_FILE="$(env_default "$BACKUP_PASSPHRASE_FILE" BACKUP_PASSPHRASE_FILE)"
+BACKUP_REMOTE="$(env_default "$BACKUP_REMOTE" BACKUP_REMOTE)"
+BACKUP_PING_URL="$(env_default "$BACKUP_PING_URL" BACKUP_PING_URL)"
+
+failure_seen=0
+target=""
+on_error() { failure_seen=1; }
+on_exit() {
+    local status=$?
+    if (( status != 0 || failure_seen != 0 )); then
+        if [[ -n "$target" && -d "$target" ]]; then
+            rm -rf -- "$target" || true
+        fi
+        if [[ -n "$BACKUP_PING_URL" ]]; then
+            curl -fsS -m 10 --retry 3 "${BACKUP_PING_URL%/}/fail" >/dev/null 2>&1 || true
+        fi
+    fi
+}
+trap on_error ERR
+trap on_exit EXIT
+
+for required in POSTGRES_DB POSTGRES_USER POSTGRES_PASSWORD POSTGRES_HOST; do
+    [[ -n "${!required}" ]] || { echo "Missing required backup setting: $required" >&2; exit 1; }
+done
+[[ "$BACKUP_KEEP_DAYS" =~ ^[0-9]+$ ]] || { echo "BACKUP_KEEP_DAYS must be a non-negative integer" >&2; exit 1; }
+[[ "$BACKUP_REMOTE_KEEP_DAYS" =~ ^[0-9]+$ ]] || { echo "BACKUP_REMOTE_KEEP_DAYS must be a non-negative integer" >&2; exit 1; }
+[[ -d "$PRIVATE_MEDIA_DIR" ]] || { echo "Private media directory does not exist: $PRIVATE_MEDIA_DIR" >&2; exit 1; }
+[[ -d "$MEDIA_DIR" ]] || { echo "Public media directory does not exist: $MEDIA_DIR" >&2; exit 1; }
+
+if [[ -n "$BACKUP_REMOTE" && -z "$BACKUP_PASSPHRASE_FILE" ]]; then
+    echo "Refusing off-site upload: BACKUP_REMOTE requires encrypted backups via BACKUP_PASSPHRASE_FILE." >&2
+    exit 1
+fi
+if [[ -n "$BACKUP_PASSPHRASE_FILE" && ! -r "$BACKUP_PASSPHRASE_FILE" ]]; then
+    echo "Cannot read BACKUP_PASSPHRASE_FILE." >&2
+    exit 1
+fi
+
+export PGPASSWORD="$POSTGRES_PASSWORD" PGSSLMODE="$POSTGRES_SSLMODE"
+[[ -n "$POSTGRES_SSLROOTCERT" ]] && export PGSSLROOTCERT="$POSTGRES_SSLROOTCERT"
+
+stamp="$(date +%Y%m%d-%H%M%S)"
 target="$BACKUP_DIR/$stamp"
 mkdir -p "$target"
 
-echo "[$(date -Is)] дамп базы $POSTGRES_DB"
-# Формат custom: восстанавливается выборочно и параллельно, в отличие от
-# простого SQL-файла.
+echo "[$(date -Is)] PostgreSQL dump: $POSTGRES_DB"
 pg_dump \
-    --host "$POSTGRES_HOST" --port "${POSTGRES_PORT:-5432}" \
+    --host "$POSTGRES_HOST" --port "$POSTGRES_PORT" \
     --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" \
     --format=custom --compress=9 \
     --file "$target/db.dump"
 
-echo "[$(date -Is)] работы учеников"
+echo "[$(date -Is)] private media archive"
 tar --create --gzip --file "$target/private-media.tar.gz" \
     --directory "$PRIVATE_MEDIA_DIR" .
 
-# Проверка сразу после снятия: непроверенная копия — это надежда, а не бэкап.
-echo "[$(date -Is)] проверка дампа"
+echo "[$(date -Is)] public media archive"
+tar --create --gzip --file "$target/media.tar.gz" \
+    --directory "$MEDIA_DIR" .
+
+echo "[$(date -Is)] verify dump catalogue"
 pg_restore --list "$target/db.dump" > "$target/db.toc"
 test -s "$target/db.toc"
 
-( cd "$target" && sha256sum db.dump private-media.tar.gz > checksums.sha256 )
+artifacts=(db.dump db.toc private-media.tar.gz media.tar.gz)
+if [[ -n "$BACKUP_PASSPHRASE_FILE" ]]; then
+    echo "[$(date -Is)] encrypt backup artifacts"
+    for artifact in "${artifacts[@]}"; do
+        gpg --batch --yes --pinentry-mode loopback --symmetric --cipher-algo AES256 \
+            --passphrase-file "$BACKUP_PASSPHRASE_FILE" \
+            --output "$target/$artifact.gpg" "$target/$artifact"
+        rm -- "$target/$artifact"
+    done
+    artifacts=(db.dump.gpg db.toc.gpg private-media.tar.gz.gpg media.tar.gz.gpg)
+fi
 
-echo "[$(date -Is)] удаление копий старше $BACKUP_KEEP_DAYS дней"
-find "$BACKUP_DIR" -maxdepth 1 -type d -name '20*' -mtime "+$BACKUP_KEEP_DAYS" \
-    -exec rm -rf {} +
+( cd "$target" && sha256sum "${artifacts[@]}" > checksums.sha256 )
 
-echo "[$(date -Is)] готово: $target"
+echo "[$(date -Is)] prune local copies older than $BACKUP_KEEP_DAYS days"
+find "$BACKUP_DIR" -mindepth 1 -maxdepth 1 -type d -name '20????????-??????' \
+    -mtime "+$BACKUP_KEEP_DAYS" -exec rm -rf -- {} +
+
+if [[ -n "$BACKUP_REMOTE" ]]; then
+    echo "[$(date -Is)] copy encrypted backup off-site"
+    rclone copy "$target" "${BACKUP_REMOTE%/}/$stamp"
+    rclone delete "$BACKUP_REMOTE" --min-age "${BACKUP_REMOTE_KEEP_DAYS}d" --include '20*/**'
+    rclone rmdirs "$BACKUP_REMOTE" --leave-root
+fi
+
+if [[ -n "$BACKUP_PING_URL" ]]; then
+    curl -fsS -m 10 --retry 3 "$BACKUP_PING_URL" >/dev/null
+fi
+failure_seen=0
+
+echo "[$(date -Is)] backup complete: $target"
 du -sh "$target"

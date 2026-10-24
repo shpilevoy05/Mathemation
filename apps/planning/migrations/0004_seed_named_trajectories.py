@@ -1,3 +1,4 @@
+# Data-irreversible: previous trajectory values were not recorded for reversal.
 from django.db import migrations
 
 

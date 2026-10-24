@@ -1,3 +1,4 @@
+# Data-irreversible: the cleared legacy description is intentionally not restored.
 from django.db import migrations
 
 

@@ -1,3 +1,4 @@
+# Data-irreversible: replaced profile links and values were not snapshotted.
 """Repair the 2027 task map written by knowledge.0007 and reload the profile.
 
 Migration 0007 incorrectly merged old tasks 8 and 12 into task 9 and moved

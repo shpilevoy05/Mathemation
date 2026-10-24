@@ -1,3 +1,4 @@
+# Data-irreversible: merged task numbers cannot be split reliably on reversal.
 """Перевод номеров заданий ЕГЭ в структуру 2027 года.
 
 Экзамен стал двадцатизадачным: в часть 1 добавлены задания 6 и 13, в часть 2 —
