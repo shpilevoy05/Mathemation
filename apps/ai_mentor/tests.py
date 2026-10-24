@@ -458,12 +458,22 @@ class AiMentorTests(TestCase):
         self.assertFalse(AiHintMessage.objects.filter(is_blocked=True).exists())
 
 
-class DemoMentorGuardrailTests(TestCase):
-    def test_seed_demo_unverified_step_is_safely_escalated(self):
+class MentorGuardrailFixtureTests(TestCase):
+    def test_unverified_reference_step_is_safely_escalated(self):
         call_command("seed_demo", verbosity=0)
         user = User.objects.get(username="student")
-        assignment = Assignment.objects.get(
-            title="Тригонометрическое уравнение (задача 13)"
+        assignment = Assignment.objects.create(
+            title="Задача с непроверенным шагом",
+            statement=(
+                "а) Решите уравнение 2sin²x − sinx = 0. "
+                "б) Укажите корни на отрезке [0; π]."
+            ),
+            reference_solution=(
+                "Вынеси sinx за скобку: sinx(2sinx − 1) = 0.\n"
+                "Разбей на два случая: sinx = 0 и sinx = 1/2.\n"
+                "Запиши серии корней и отбери попадающие в [0; π]."
+            ),
+            exam_part=Assignment.Part.PART2,
         )
         client = APIClient()
         client.force_authenticate(user=user)

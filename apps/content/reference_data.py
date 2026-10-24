@@ -1,8 +1,6 @@
-"""Идемпотентная загрузка справочников, общих для production и demo."""
+"""Идемпотентная загрузка production-справочников."""
 
 from dataclasses import dataclass, field
-
-from django.utils import timezone
 
 TRAJECTORIES = [
     ("score78", "78+", 78, 83, 6),
@@ -20,14 +18,11 @@ class ReferenceSeedReport:
             self.created.append(label)
 
 
-def seed_reference_data(*, nodes=None) -> tuple[object, ReferenceSeedReport]:
+def seed_reference_data() -> tuple[object, ReferenceSeedReport]:
     """Создать/актуализировать только серверные справочники.
 
-    ``nodes`` можно передать из ``seed_demo``; production-команда передаёт
-    узлы, загруженные книгой разметки. Пользователей и учебную активность этот
-    сервис принципиально не создаёт.
+    Пользователей и учебную активность этот сервис принципиально не создаёт.
     """
-    from apps.knowledge.models import KnowledgeNode
     from apps.planning.models import Trajectory
 
     report = ReferenceSeedReport()
@@ -44,34 +39,10 @@ def seed_reference_data(*, nodes=None) -> tuple[object, ReferenceSeedReport]:
         )
         report.add(created, f"траектория {slug}")
 
-    node_list = list(nodes.values()) if isinstance(nodes, dict) else list(
-        nodes if nodes is not None else KnowledgeNode.objects.all()
-    )
-    profile = _seed_exam_profile(node_list, report)
+    profile = _seed_exam_profile(report)
     _seed_shop(report)
     _seed_pricing(report)
     return profile, report
-
-
-def seed_demo_promotion() -> None:
-    """Демо-акция не входит в production bootstrap."""
-    from datetime import timedelta
-
-    from apps.billing.models import Promotion
-
-    Promotion.objects.update_or_create(
-        code="START10",
-        defaults={
-            "title": "Первый месяц −10%",
-            "description": "Для тех, кто начинает подготовку.",
-            "kind": Promotion.Kind.PERCENT,
-            "value": 10,
-            "tariff_codes": [],
-            "max_uses": 0,
-            "is_active": True,
-            "ends_at": timezone.now() + timedelta(days=60),
-        },
-    )
 
 
 def _seed_shop(report: ReferenceSeedReport) -> None:
@@ -160,7 +131,7 @@ def _seed_pricing(report: ReferenceSeedReport) -> None:
         report.add(created, f"докупка {code}")
 
 
-def _seed_exam_profile(nodes, report: ReferenceSeedReport):
+def _seed_exam_profile(report: ReferenceSeedReport):
     from apps.exams.blueprint import load_blueprint
     from apps.exams.models import ExamProfile
 

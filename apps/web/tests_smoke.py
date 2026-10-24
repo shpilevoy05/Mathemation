@@ -79,7 +79,7 @@ class PageSmokeTests(TestCase):
             for match in re.finditer(NUMERIC_WITH_COMMA, body)
         ]
         self.assertEqual(commas, [], f"{url}: дробное с запятой в разметке: {commas}")
-        return body
+        return response
 
     def test_student_pages_open(self):
         from apps.knowledge.models import KnowledgeNode
@@ -114,8 +114,10 @@ class PageSmokeTests(TestCase):
         """Экран партии рисуется по-разному в трёх режимах — и все три живые."""
         from apps.arena.models import Match
         from apps.arena.services import create_match
+        from apps.arena.tests import make_theory
 
         student = User.objects.get(username="student").student_profile
+        make_theory()
         self.open(reverse("arena"), username="student")
         for mode in (Match.Mode.SPEED, Match.Mode.QUIZ, Match.Mode.BOARD):
             with self.subTest(mode=mode):
@@ -137,7 +139,17 @@ class PageSmokeTests(TestCase):
         self.open(reverse("arena_match", args=[match.id]), username="student")
 
     def test_map_with_ceiling_overlay(self):
-        self.open(reverse("knowledge_map") + "?overlay=ceiling", username="student")
+        response = self.open(
+            reverse("knowledge_map") + "?overlay=ceiling", username="student"
+        )
+
+        self.assertIs(response.context["ceiling_overlay"], True)
+        self.assertTrue(
+            all(
+                isinstance(topic["reachable"], bool)
+                for topic in response.context["map"]["topics"]
+            )
+        )
 
     def test_parent_page_opens(self):
         self.open(reverse("parent_dashboard"), username="parent")

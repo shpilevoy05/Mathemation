@@ -1,0 +1,2 @@
+{# Рисунок к условию задачи: SVG строится на сервере из спецификации задачи. #}
+{% with svg=assignment.figure_svg %}{% if svg %}<figure class="task-figure">{{ svg }}</figure>{% endif %}{% endwith %}

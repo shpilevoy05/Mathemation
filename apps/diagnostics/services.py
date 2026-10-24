@@ -7,7 +7,25 @@ from apps.knowledge.services import set_mastery
 from apps.planning.services import assign_trajectory, build_study_plan
 from apps.progress.services import create_snapshot, predict_score
 
+from .entry_set import ENTRY_DIAGNOSTIC_TITLE, TASK_REFS
 from .models import DiagnosticResult, DiagnosticTest
+
+
+def entry_diagnostic():
+    """Return the active owner-approved entry diagnostic, if it is loaded."""
+    return DiagnosticTest.objects.filter(
+        title=ENTRY_DIAGNOSTIC_TITLE,
+        is_active=True,
+    ).first()
+
+
+def diagnostic_assignments(test: DiagnosticTest):
+    """Return entry assignments in owner-approved order without schema changes."""
+    assignments = list(test.assignments.all())
+    if test.title != ENTRY_DIAGNOSTIC_TITLE:
+        return assignments
+    by_ref = {assignment.source_ref: assignment for assignment in assignments}
+    return [by_ref[ref] for ref in TASK_REFS if ref in by_ref]
 
 
 @transaction.atomic

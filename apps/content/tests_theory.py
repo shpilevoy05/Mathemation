@@ -1,4 +1,4 @@
-"""Вопросы по теории: формат ответа, сравнение и загрузка банка."""
+"""Вопросы по теории: формат ответа и сравнение."""
 
 from django.core.exceptions import ValidationError
 from django.test import TestCase
@@ -6,7 +6,6 @@ from django.test import TestCase
 from apps.knowledge.models import TopicCluster
 
 from .models import TheoryQuestion
-from .theory_bank import BANK, load_theory_bank
 
 
 def make_question(**fields) -> TheoryQuestion:
@@ -97,45 +96,3 @@ class QuizOptionTests(TestCase):
     def test_price_follows_difficulty(self):
         self.assertEqual(make_question(difficulty=1).price, 100)
         self.assertEqual(make_question(difficulty=5).price, 500)
-
-
-class BankTests(TestCase):
-    def setUp(self):
-        for order, title in enumerate(BANK):
-            TopicCluster.objects.get_or_create(title=title, defaults={"order": order})
-
-    def test_bank_loads_and_is_idempotent(self):
-        first = load_theory_bank()
-        count = TheoryQuestion.objects.count()
-
-        second = load_theory_bank()
-
-        self.assertGreater(first["created"], 0)
-        self.assertEqual(second["created"], 0)
-        self.assertEqual(TheoryQuestion.objects.count(), count)
-
-    def test_every_bank_question_passes_its_own_rules(self):
-        load_theory_bank()
-
-        for question in TheoryQuestion.objects.all():
-            question.full_clean(exclude=["node"])
-
-    def test_bank_covers_five_prices_in_every_topic(self):
-        load_theory_bank()
-
-        for title in BANK:
-            levels = set(
-                TheoryQuestion.objects.filter(cluster__title=title)
-                .values_list("difficulty", flat=True)
-            )
-            # Доска «своей игры» — пять цен: тема без полного набора оставит
-            # на доске дыры.
-            self.assertEqual(levels, {1, 2, 3, 4, 5}, title)
-
-    def test_missing_topic_is_skipped_not_broken(self):
-        TopicCluster.objects.all().delete()
-
-        report = load_theory_bank()
-
-        self.assertEqual(report["created"], 0)
-        self.assertGreater(report["skipped"], 0)

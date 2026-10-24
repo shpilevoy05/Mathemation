@@ -96,7 +96,7 @@
           <article class="card task-card {% if not forloop.first %}is-hidden{% endif %}" data-task data-assignment-id="{{ task.assignment.id }}">
             <span class="phase-pill phase-{{ task.phase }}">{{ task.phase_label }}</span>
             <h3>{{ task.assignment.title }}</h3>
-            <div class="statement">{{ task.assignment.statement|linebreaksbr }}</div>
+            <div class="statement">{{ task.assignment.statement|linebreaksbr }}</div>{% include "partials/task_figure.html" with assignment=task.assignment %}
             <form data-attempt-form data-context="{{ attempt_context }}">
               <label for="answer-{{ task.assignment.id }}">Твой ответ</label>
               <div class="answer-row">

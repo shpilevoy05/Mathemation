@@ -22,7 +22,7 @@
     {% for assignment in assignments %}
       <article class="mock-task">
         <h3>{{ forloop.counter }}. {{ assignment.title }}</h3>
-        <p>{{ assignment.statement|linebreaksbr }}</p>
+        <p>{{ assignment.statement|linebreaksbr }}</p>{% include "partials/task_figure.html" with assignment=assignment %}
         <label>Ответ<input name="answer_{{ assignment.id }}" autocomplete="off"></label>
       </article>
     {% empty %}

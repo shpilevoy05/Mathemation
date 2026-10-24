@@ -5,10 +5,11 @@ from django.test import TestCase
 
 from apps.accounts.models import User
 from apps.billing.models import PaymentMethod, Tariff
-from apps.content.models import Homework
+from apps.content.models import Assignment, Homework
 from apps.diagnostics.models import DiagnosticTest
 from apps.economy.models import ShopItem
 from apps.exams.models import ExamProfile
+from apps.exams.models import ExamTaskSkill
 from apps.expert_review.models import ExpertReviewRequest
 from apps.knowledge.models import KnowledgeNode
 from apps.mocks.models import MockExam
@@ -26,6 +27,7 @@ class BootstrapReferenceCommandTests(TestCase):
             Tariff.objects.count(),
             PaymentMethod.objects.count(),
             ShopItem.objects.count(),
+            Assignment.objects.count(),
         )
 
         call_command("bootstrap_reference", "--dry-run", stdout=output)
@@ -41,6 +43,7 @@ class BootstrapReferenceCommandTests(TestCase):
                 Tariff.objects.count(),
                 PaymentMethod.objects.count(),
                 ShopItem.objects.count(),
+                Assignment.objects.count(),
             ),
         )
         self.assertFalse(User.objects.exists())
@@ -54,6 +57,7 @@ class BootstrapReferenceCommandTests(TestCase):
             Tariff.objects.count(),
             PaymentMethod.objects.count(),
             ShopItem.objects.count(),
+            Assignment.objects.count(),
         )
 
         call_command("bootstrap_reference", stdout=StringIO())
@@ -67,14 +71,24 @@ class BootstrapReferenceCommandTests(TestCase):
                 Tariff.objects.count(),
                 PaymentMethod.objects.count(),
                 ShopItem.objects.count(),
+                Assignment.objects.count(),
             ),
         )
         self.assertTrue(all(count > 0 for count in counts))
+        self.assertEqual(Assignment.objects.exclude(source_ref="").count(), 512)
+        # The blueprint is loaded after markup, so links reflect the unified
+        # EGE-2027 task-number metadata rather than an empty/legacy graph.
+        self.assertTrue(
+            ExamTaskSkill.objects.filter(
+                task__number=1, node__code="SK-MA-0068"
+            ).exists()
+        )
         self.assertFalse(User.objects.exists())
         self.assertFalse(Attempt.objects.exists())
         self.assertFalse(ExpertReviewRequest.objects.exists())
         self.assertFalse(Homework.objects.exists())
-        # Текущие диагностика и пробник seed_demo собраны из демо-задач,
-        # поэтому production bootstrap не выдаёт их за справочники.
-        self.assertFalse(DiagnosticTest.objects.exists())
+        self.assertEqual(
+            DiagnosticTest.objects.get(title="Входная диагностика").assignments.count(),
+            38,
+        )
         self.assertFalse(MockExam.objects.exists())

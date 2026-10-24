@@ -1,9 +1,11 @@
 """Production bootstrap without demo users or learning activity."""
 
+from django.core.management import call_command
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
 from apps.content.reference_data import seed_reference_data
+from apps.content.wbs_loader import load_wbs_assignments
 from apps.knowledge.markup import MARKUP_SETS
 from apps.knowledge.markup_loader import load_markup
 
@@ -34,6 +36,12 @@ class Command(BaseCommand):
                 self.stdout.write(f"- {label}")
         else:
             self.stdout.write("Новых справочников нет.")
+
+        self.stdout.write("Методический банк заданий WBS:")
+        assignments_report = load_wbs_assignments()
+        for line in assignments_report.lines():
+            self.stdout.write(line)
+        call_command("load_entry_diagnostic", stdout=self.stdout)
 
         if dry_run:
             transaction.set_rollback(True)

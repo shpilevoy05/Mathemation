@@ -52,7 +52,7 @@
           <span class="phase-pill phase-new">{{ challenge.title|default:"Задание дня" }}</span>
           {% if node %}<h2>{{ node.title }}</h2>{% endif %}
           {% if challenge.description %}<p class="muted">{{ challenge.description }}</p>{% endif %}
-          <div class="statement">{{ challenge.assignment.statement|linebreaksbr }}</div>
+          <div class="statement">{{ challenge.assignment.statement|linebreaksbr }}</div>{% include "partials/task_figure.html" with assignment=challenge.assignment %}
 
           {% if solved %}
             <div class="verdict is-correct">Решено сегодня. Награда начислена.</div>

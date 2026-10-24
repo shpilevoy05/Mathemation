@@ -7,7 +7,6 @@ from apps.accounts.models import User
 from apps.ai_mentor.models import AiHintSession
 from apps.content.models import Assignment, Lesson
 from apps.expert_review.models import ExpertReviewRequest
-from apps.knowledge.models import KnowledgeNode
 
 
 class BackofficeRoleTests(TestCase):
@@ -100,8 +99,7 @@ class BackofficeRoleTests(TestCase):
         self.assertNotIn(hidden.pk, result_ids)
 
     def test_expert_review_list_defaults_to_submitted_queue(self):
-        node = KnowledgeNode.objects.get(code="frac-powers")
-        assignments = list(node.assignments.order_by("pk")[:2])
+        assignments = list(Assignment.objects.order_by("pk")[:2])
         pending = ExpertReviewRequest.objects.create(
             student=self.student,
             assignment=assignments[0],

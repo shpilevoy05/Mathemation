@@ -4,6 +4,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from apps.accounts.models import User
+from apps.content.models import Assignment
 from apps.diagnostics.models import DiagnosticResult, DiagnosticTest
 from apps.economy.models import InventoryItem, ShopItem
 from apps.economy.services import equip, purchase
@@ -15,6 +16,8 @@ class DiagnosticFlowTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         call_command("seed_demo", verbosity=0)
+        test = DiagnosticTest.objects.create(title="Входная диагностика для теста")
+        test.assignments.set(Assignment.objects.order_by("pk")[:8])
 
     def setUp(self):
         self.user = User.objects.get(username="student")

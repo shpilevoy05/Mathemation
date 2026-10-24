@@ -7,26 +7,36 @@ from apps.content.api import AssignmentSerializer
 from apps.practice.models import Attempt
 from apps.practice.services import submit_attempt
 
+from .entry_set import ENTRY_DIAGNOSTIC_TITLE
 from .models import DiagnosticResult, DiagnosticTest
-from .services import complete_diagnostic, start_diagnostic
+from .services import complete_diagnostic, diagnostic_assignments, start_diagnostic
 
 
 class DiagnosticListView(views.APIView):
     def get(self, request):
         return Response([
             {"id": t.id, "title": t.title, "assignments_count": t.assignments.count()}
-            for t in DiagnosticTest.objects.filter(is_active=True)
+            for t in DiagnosticTest.objects.filter(
+                is_active=True, title=ENTRY_DIAGNOSTIC_TITLE
+            )
         ])
 
 
 class StartDiagnosticView(views.APIView):
     def post(self, request, test_id):
         student = get_student(request)
-        test = get_object_or_404(DiagnosticTest, pk=test_id, is_active=True)
+        test = get_object_or_404(
+            DiagnosticTest,
+            pk=test_id,
+            is_active=True,
+            title=ENTRY_DIAGNOSTIC_TITLE,
+        )
         result = start_diagnostic(student, test)
         return Response({
             "result_id": result.id,
-            "assignments": AssignmentSerializer(test.assignments.all(), many=True).data,
+            "assignments": AssignmentSerializer(
+                diagnostic_assignments(test), many=True
+            ).data,
         }, status=201)
 
 
@@ -40,7 +50,7 @@ class SubmitDiagnosticView(views.APIView):
             status=DiagnosticResult.Status.IN_PROGRESS,
         )
         answers = request.data.get("answers", {})
-        for assignment in result.test.assignments.all():
+        for assignment in diagnostic_assignments(result.test):
             # Работа сдаётся целиком: переспросить про нечитаемую запись
             # некого, поэтому она засчитывается как неверный ответ.
             submit_attempt(

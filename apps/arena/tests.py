@@ -274,6 +274,16 @@ class MatchCreationTests(TestCase):
         self.assertEqual(speed.questions.count(), 8)
         self.assertEqual(quiz.questions.count(), 6)
 
+    def test_theory_modes_refuse_to_start_with_an_empty_bank(self):
+        for mode, message in (
+            (Match.Mode.QUIZ, "Для квиза пока не хватает вопросов по теории."),
+            (Match.Mode.BOARD, "Для «своей игры» пока не хватает вопросов по теории."),
+        ):
+            with self.subTest(mode=mode), self.assertRaisesMessage(
+                ValidationError, message
+            ):
+                create_match(self.student, mode=mode, bot_level=2)
+
     def test_board_prices_cells_by_difficulty(self):
         make_theory()
         match = create_match(self.student, mode=Match.Mode.BOARD, bot_level=2)

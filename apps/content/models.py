@@ -1,5 +1,7 @@
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.utils.functional import cached_property
+from django.utils.safestring import mark_safe
 
 
 class Lesson(models.Model):
@@ -82,6 +84,7 @@ class Assignment(models.Model):
         ROOT_SET = "root_set", "Множество корней"
         ROOT_FAMILIES = "root_families", "Семейства корней"
 
+    source_ref = models.CharField(max_length=64, blank=True, default="", db_index=True)
     lesson = models.ForeignKey(
         Lesson, on_delete=models.SET_NULL, null=True, blank=True, related_name="assignments"
     )
@@ -98,6 +101,7 @@ class Assignment(models.Model):
     # Отдельно от `correct_answer`, потому что тот показывается человеку, а
     # это — данные для сравнения.
     answer_spec = models.JSONField(default=dict, blank=True)
+    figure = models.JSONField(default=dict, blank=True)
     # Эталонное пошаговое решение: питает наводящие подсказки ИИ-наставника
     # (он объясняет из проверенного разбора, а не сочиняет) и проверку экспертов.
     reference_solution = models.TextField(blank=True)
@@ -112,8 +116,26 @@ class Assignment(models.Model):
         "knowledge.KnowledgeNode", through="AssignmentSkillTag", related_name="assignments"
     )
 
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["source_ref"],
+                condition=~models.Q(source_ref=""),
+                name="uniq_assignment_nonempty_source_ref",
+            )
+        ]
+
     def __str__(self):
         return self.title
+
+    @cached_property
+    def figure_svg(self):
+        """Safe inline SVG for the validated figure specification."""
+        if not self.figure:
+            return ""
+        from .figures import render_figure
+
+        return mark_safe(render_figure(self.figure))
 
     def clean(self):
         """Эталон проверяем при сохранении, а не при ответе ученика.

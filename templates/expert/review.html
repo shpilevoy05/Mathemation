@@ -13,7 +13,7 @@
         {% if solution_is_image %}<a href="{{ solution_url }}" target="_blank" rel="noopener"><img class="solution-image" src="{{ solution_url }}" alt="Решение ученика"></a>
         {% else %}<a class="button" href="{{ solution_url }}" target="_blank" rel="noopener">Скачать файл</a>{% endif %}
       </section>
-      <section class="card"><h2>Условие задачи</h2><div class="prose">{{ review.assignment.statement|linebreaks }}</div>
+      <section class="card"><h2>Условие задачи</h2><div class="prose">{{ review.assignment.statement|linebreaks }}</div>{% include "partials/task_figure.html" with assignment=review.assignment %}
         <details><summary>Эталонный разбор</summary><div class="prose">{{ review.assignment.reference_solution|linebreaks }}</div></details>
       </section>
     </div>

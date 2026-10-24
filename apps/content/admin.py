@@ -53,9 +53,10 @@ class LessonAdmin(admin.ModelAdmin):
 
 @admin.register(Assignment)
 class AssignmentAdmin(admin.ModelAdmin):
-    list_display = ["title", "exam_part", "answer_type", "difficulty", "max_score"]
+    list_display = ["title", "source_ref", "exam_part", "answer_type", "difficulty", "max_score"]
     list_filter = ["exam_part", "answer_type"]
-    search_fields = ["title", "statement"]
+    search_fields = ["title", "statement", "source_ref"]
+    readonly_fields = ["source_ref"]
     inlines = [SkillTagInline, SolutionPathInline]
 
 
@@ -74,9 +75,7 @@ class SolutionPathAdmin(admin.ModelAdmin):
 
 @admin.register(TheoryQuestion)
 class TheoryQuestionAdmin(admin.ModelAdmin):
-    """Банк вопросов арены. Основная часть приходит из `theory_bank.py`,
-    здесь методист добавляет точечные вопросы и снимает неудачные с публикации.
-    """
+    """Банк вопросов арены, который наполняют методисты."""
 
     list_display = ["short_prompt", "cluster", "difficulty", "answer_format",
                     "correct_answer", "in_quiz", "is_active"]
