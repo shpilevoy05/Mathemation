@@ -14,6 +14,7 @@ from apps.ai_mentor.services import mentor_available
 from apps.content.services import published_lessons
 from apps.content.models import Assignment, Lesson, TheoryBlock
 from apps.expert_review.models import ExpertReviewRequest
+from apps.expert_review.permissions import can_finish_review
 from apps.gamification.services import (
     gamification_snapshot,
     next_streak_badge,
@@ -48,10 +49,15 @@ def _published_lessons_prefetch(lookup: str = "nodes__lessons", *related: str) -
 def expert_queue_context(user):
     """Compose the expert queue, SLA metrics and recent mentor escalations."""
     now = timezone.now()
-    pending = list(
-        ExpertReviewRequest.objects.filter(status=ExpertReviewRequest.Status.SUBMITTED)
-        .select_related("student__user", "assignment", "mock_result")
-    )
+    pending = [
+        review
+        for review in (
+            ExpertReviewRequest.objects.filter(
+                status=ExpertReviewRequest.Status.SUBMITTED
+            ).select_related("student__user", "assignment", "mock_result")
+        )
+        if can_finish_review(user, review)
+    ]
     for review in pending:
         review.sla_deadline = review.created_at + timedelta(hours=review.sla_hours)
         review.is_overdue = review.sla_deadline < now
@@ -83,7 +89,7 @@ def expert_queue_context(user):
     }
 
 
-def expert_review_context(review_id):
+def expert_review_context(user, review_id):
     """Prepare one submitted review and all choices used by the verdict form."""
     review = get_object_or_404(
         ExpertReviewRequest.objects.select_related("student__user", "assignment")
@@ -91,6 +97,10 @@ def expert_review_context(review_id):
         pk=review_id,
         status=ExpertReviewRequest.Status.SUBMITTED,
     )
+    if not can_finish_review(user, review):
+        from django.http import Http404
+
+        raise Http404
     primary_nodes = [tag.node for tag in review.assignment.skill_tags.all()]
     primary_ids = {node.id for node in primary_nodes}
     cluster_ids = {node.cluster_id for node in primary_nodes}
@@ -458,126 +468,165 @@ def knowledge_map_context(student, overlay=False):
     unreachable = set()
     if overlay:
         unreachable = set(ceiling_forecast(student)["unreachable_node_ids"])
-    clusters = []
-    for cluster in TopicCluster.objects.prefetch_related("nodes"):
-        nodes = []
-        loose_nodes = []
-        groups: dict[int, dict] = {}
-        for node in cluster.nodes.all():
-            state = states[node.id]
-            if node.is_group:
-                groups.setdefault(node.id, {"nodes": []}).update({
-                    "id": node.id,
-                    "title": node.title,
-                    "mastery": state["mastery"],
-                    "state": state["state"],
-                    "state_label": NODE_STATE_LABELS[state["state"]],
-                })
-                continue
-            card = {
-                "id": node.id,
-                "title": node.title,
-                "ege_task_numbers": node.ege_task_numbers,
-                "mastery": state["mastery"],
-                "state": state["state"],
-                "state_label": NODE_STATE_LABELS[state["state"]],
-                "decay_percent": state["decay_percent"],
-                "last_practiced_at": state["last_practiced_at"],
-                "reachable_by_exam": node.id not in unreachable,
-                "unmet_conditions": [
-                    {
-                        **condition,
-                        "current_mastery_percent": max(
-                            0, min(100, round(float(condition["current_mastery"])))
-                        ),
-                    }
-                    for condition in state["unmet_conditions"]
-                ],
-            }
-            nodes.append(card)
-            if node.parent_id:
-                groups.setdefault(node.parent_id, {"nodes": []})["nodes"].append(card)
-            else:
-                loose_nodes.append(card)
-        clusters.append({
-            "title": cluster.title,
-            "color": cluster.color,
-            # Плоский список навыков остаётся: по нему рисуется граф и считаются
-            # координаты. Папки — тот же список, разложенный по родителям.
-            "nodes": nodes,
-            "groups": [group for group in groups.values() if group.get("id")],
-            "loose_nodes": loose_nodes,
+    from apps.exams.models import ExamProfile, ExamTask
+
+    profile = ExamProfile.objects.filter(is_active=True).only("id").first()
+    exam_tasks = (
+        list(ExamTask.objects.filter(profile=profile).order_by("number"))
+        if profile is not None
+        else []
+    )
+    active_task_numbers = {task.number for task in exam_tasks}
+    nodes = list(
+        KnowledgeNode.objects.exclude(node_type=KnowledgeNode.NodeType.GROUP)
+        .select_related("cluster", "parent")
+    )
+
+    topics = []
+    raw_masteries = {}
+    for node in nodes:
+        state = states[node.id]
+        raw_masteries[node.id] = float(state["mastery"])
+        task_numbers = sorted({int(number) for number in node.ege_task_numbers})
+        if profile is not None:
+            task_numbers = [number for number in task_numbers if number in active_task_numbers]
+        topics.append({
+            "id": node.id,
+            "title": node.title,
+            "tasks": task_numbers,
+            "mastery": _map_percent(state["mastery"]),
+            "state": state["state"],
+            "state_label": NODE_STATE_LABELS[state["state"]],
+            "decay_percent": _map_percent(state["decay_percent"]),
+            "hours": float(node.hours_estimate),
+            "group": node.parent.title if node.parent_id else "",
+            "cluster": node.cluster.title,
+            "reachable": node.id not in unreachable,
+            "url": reverse("knowledge_node", args=[node.id]),
         })
-    return {
-        "clusters": clusters,
-        "ceiling_overlay": overlay,
-        "graph": knowledge_graph_layout(clusters),
-    }
 
-
-# Раскладка графа. Считается на сервере, чтобы координаты были одинаковыми в
-# браузере, в тестах и в будущем экспорте картинки.
-GRAPH_CLUSTER_WIDTH = 320
-GRAPH_CLUSTER_GAP = 26
-GRAPH_COLUMNS = 3
-GRAPH_ROW_HEIGHT = 116
-GRAPH_HEAD = 74
-
-
-def knowledge_graph_layout(clusters: list[dict]) -> dict:
-    """Координаты узлов и рёбер для SVG-графа карты навыков.
-
-    Узлы раскладываются по своим кластерам в две колонки: так подписи не
-    налезают на рёбра, а кластер остаётся визуально цельным.
-    """
-    positions: dict[int, dict] = {}
-    boxes: list[dict] = []
-    row_top = 20
-    row_height = 0
-    for index, cluster in enumerate(clusters):
-        column = index % GRAPH_COLUMNS
-        if column == 0 and index:
-            row_top += row_height + GRAPH_CLUSTER_GAP
-            row_height = 0
-        left = 20 + column * (GRAPH_CLUSTER_WIDTH + GRAPH_CLUSTER_GAP)
-        rows = max(1, -(-len(cluster["nodes"]) // 2))
-        height = GRAPH_HEAD + rows * GRAPH_ROW_HEIGHT - 30
-        row_height = max(row_height, height)
-        boxes.append({
-            "title": cluster["title"], "color": cluster["color"],
-            "x": left, "y": row_top, "w": GRAPH_CLUSTER_WIDTH, "h": height,
-        })
-        for order, node in enumerate(cluster["nodes"]):
-            node_row, node_column = divmod(order, 2)
-            positions[node["id"]] = {
-                "id": node["id"],
-                "title": node["title"],
-                "state": node["state"],
-                "state_label": node["state_label"],
-                "mastery": round(float(node["mastery"])),
-                "x": left + 86 + node_column * 152 + (node_row % 2) * 16,
-                "y": row_top + 62 + node_row * GRAPH_ROW_HEIGHT,
-                "url": reverse("knowledge_node", args=[node["id"]]),
-            }
-
-    edges = []
-    dependencies = KnowledgeDependency.objects.filter(
-        node_id__in=positions, prerequisite_id__in=positions
-    ).values("node_id", "prerequisite_id", "min_mastery")
-    for dependency in dependencies:
-        prerequisite = positions[dependency["prerequisite_id"]]
-        edges.append({
+    dependencies = list(
+        KnowledgeDependency.objects.filter(
+            node__node_type=KnowledgeNode.NodeType.ATOMIC,
+            prerequisite__node_type=KnowledgeNode.NodeType.ATOMIC,
+        ).values("prerequisite_id", "node_id", "kind", "min_mastery")
+    )
+    links = [
+        {
             "from": dependency["prerequisite_id"],
             "to": dependency["node_id"],
-            "met": prerequisite["mastery"] >= dependency["min_mastery"],
+            "kind": dependency["kind"],
+            "min": dependency["min_mastery"],
+            "met": (
+                raw_masteries.get(dependency["prerequisite_id"], 0)
+                >= dependency["min_mastery"]
+            ),
+        }
+        for dependency in dependencies
+    ]
+
+    topics_by_task: dict[int, list[dict]] = {task.number: [] for task in exam_tasks}
+    for topic in topics:
+        for number in topic["tasks"]:
+            if number in topics_by_task:
+                topics_by_task[number].append(topic)
+    tasks = []
+    for task in exam_tasks:
+        task_topics = topics_by_task[task.number]
+        tasks.append({
+            "number": task.number,
+            "part": task.exam_part,
+            "points": task.max_score,
+            "title": task.title,
+            "mastery": (
+                _map_percent(
+                    sum(raw_masteries[topic["id"]] for topic in task_topics)
+                    / len(task_topics)
+                )
+                if task_topics else 0
+            ),
+            "topic_count": len(task_topics),
+            "mastered_count": sum(topic["state"] == "mastered" for topic in task_topics),
+            "unreachable_count": sum(not topic["reachable"] for topic in task_topics),
         })
+
     return {
-        "clusters": boxes,
-        "nodes": list(positions.values()),
-        "edges": edges,
-        "width": 20 + GRAPH_COLUMNS * (GRAPH_CLUSTER_WIDTH + GRAPH_CLUSTER_GAP),
-        "height": row_top + row_height + 24,
+        "ceiling_overlay": overlay,
+        "map": {
+            "threshold": settings.MASTERY_THRESHOLD,
+            "tasks": tasks,
+            "task_edges": build_task_edges(topics, links),
+            "topics": topics,
+            "links": links,
+        },
     }
+
+
+def _map_percent(value) -> int:
+    return max(0, min(100, round(float(value))))
+
+
+def build_task_edges(topics: list[dict], links: list[dict]) -> list[dict]:
+    """Собрать рёбра заданий по правилам отображения карты.
+
+    Связь тем ``P → N`` отображается между заданиями только для узкой темы P,
+    относящейся не более чем к двум заданиям ЕГЭ. Связи ``related`` не
+    учитываются; общие задания и пересекающиеся наборы заданий не образуют
+    рёбер. При агрегации приоритет вида связи: ``prerequisite``, затем
+    ``soft_prerequisite``, затем ``supports``. Из двух встречных рёбер
+    остаётся более тяжёлое, а при равном весе удаляются оба. Это правила
+    представления карты, а не изменение методических данных графа.
+    """
+    tasks_by_topic = {topic["id"]: topic["tasks"] for topic in topics}
+    kind_strength = {
+        "supports": 1,
+        "soft_prerequisite": 2,
+        "prerequisite": 3,
+    }
+    edges: dict[tuple[int, int], dict] = {}
+    for link in links:
+        link_kind = str(getattr(link["kind"], "value", link["kind"]))
+        if link_kind == KnowledgeDependency.Kind.RELATED.value:
+            continue
+        source_tasks = tasks_by_topic.get(link["from"], [])
+        if len(source_tasks) > 2:
+            continue
+        target_tasks = tasks_by_topic.get(link["to"], [])
+        for source_task in source_tasks:
+            for target_task in target_tasks:
+                if (
+                    source_task == target_task
+                    or target_task in source_tasks
+                    or source_task in target_tasks
+                ):
+                    continue
+                key = (source_task, target_task)
+                edge = edges.setdefault(
+                    key,
+                    {
+                        "from": source_task,
+                        "to": target_task,
+                        "weight": 0,
+                        "kind": "supports",
+                    },
+                )
+                edge["weight"] += 1
+                if kind_strength[link_kind] > kind_strength[edge["kind"]]:
+                    edge["kind"] = link_kind
+
+    resolved = dict(edges)
+    for key in sorted(edges):
+        reverse = (key[1], key[0])
+        if reverse not in edges or key >= reverse:
+            continue
+        if edges[key]["weight"] > edges[reverse]["weight"]:
+            resolved.pop(reverse)
+        elif edges[key]["weight"] < edges[reverse]["weight"]:
+            resolved.pop(key)
+        else:
+            resolved.pop(key)
+            resolved.pop(reverse)
+    return [resolved[key] for key in sorted(resolved)]
 
 
 def knowledge_node_context(student, node_id):
@@ -1295,10 +1344,15 @@ def lesson_context(student, node_id, attempt_context=Attempt.Context.LESSON):
 
 def diagnostics_context(student) -> dict:
     """Входная диагностика: что пройти и что она уже показала."""
-    from apps.diagnostics.models import DiagnosticResult, DiagnosticTest
+    from apps.diagnostics.entry_set import ENTRY_DIAGNOSTIC_TITLE
+    from apps.diagnostics.models import DiagnosticResult
+    from apps.diagnostics.services import entry_diagnostic
 
     results = list(
-        DiagnosticResult.objects.filter(student=student)
+        DiagnosticResult.objects.filter(
+            student=student,
+            test__title=ENTRY_DIAGNOSTIC_TITLE,
+        )
         .select_related("test")
         .order_by("-started_at")[:5]
     )
@@ -1310,11 +1364,9 @@ def diagnostics_context(student) -> dict:
         (result for result in results if result.status == DiagnosticResult.Status.IN_PROGRESS),
         None,
     )
+    test = entry_diagnostic()
     return {
-        "tests": [
-            {"test": test, "count": test.assignments.count()}
-            for test in DiagnosticTest.objects.filter(is_active=True)
-        ],
+        "tests": [{"test": test, "count": test.assignments.count()}] if test else [],
         "results": results,
         "last_completed": last_completed,
         "in_progress": in_progress,
@@ -1325,13 +1377,14 @@ def diagnostics_context(student) -> dict:
 def diagnostic_run_context(student, result_id) -> dict:
     """Прохождение диагностики: задачи одной страницей, без таймера."""
     from apps.diagnostics.models import DiagnosticResult
+    from apps.diagnostics.services import diagnostic_assignments
 
     result = get_object_or_404(
         DiagnosticResult.objects.select_related("test"), pk=result_id, student=student
     )
     return {
         "result": result,
-        "assignments": list(result.test.assignments.all()),
+        "assignments": diagnostic_assignments(result.test),
         "is_open": result.status == DiagnosticResult.Status.IN_PROGRESS,
     }
 

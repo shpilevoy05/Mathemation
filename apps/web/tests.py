@@ -7,7 +7,8 @@ from django.utils import timezone
 
 from apps.accounts.models import User
 from apps.ai_mentor.models import AiHintMessage, AiHintSession
-from apps.content.models import Assignment, DailyChallenge, Lesson
+from apps.content.models import Assignment, DailyChallenge, Homework, Lesson
+from apps.exams.models import ExamProfile, ExamTask
 from apps.expert_review.models import ExpertReviewRequest
 from apps.mocks.models import MockExam
 from apps.practice.models import Attempt, MistakeBacklogItem
@@ -19,11 +20,31 @@ from apps.knowledge.services import set_mastery
 from apps.knowledge.tests import make_node, make_student
 
 from .services import (
+    build_task_edges,
     gauge_metrics,
     journey_percent,
+    knowledge_map_context,
     track_context,
     xp_progress_percent,
 )
+
+
+def create_homework_and_challenge(student):
+    """Явные фикстуры для экранов домашки и задания дня."""
+    from apps.content.services import assign_homework
+
+    assignments = list(Assignment.objects.order_by("pk")[:3])
+    homework = Homework.objects.create(
+        title="Домашка: вычисления и уравнения",
+        status=Homework.Status.PUBLISHED,
+        due_at=timezone.now() + timedelta(days=7),
+    )
+    for order, assignment in enumerate(assignments):
+        homework.tasks.create(assignment=assignment, order=order)
+    assign_homework(homework, [student])
+    DailyChallenge.objects.create(
+        date=timezone.localdate(), assignment=assignments[0], title="Разминка дня"
+    )
 
 
 class DashboardMetricServiceTests(SimpleTestCase):
@@ -34,6 +55,232 @@ class DashboardMetricServiceTests(SimpleTestCase):
         self.assertEqual(xp_progress_percent(250, 2), 50)
 
 
+class TaskEdgeAggregationTests(SimpleTestCase):
+    def test_uses_kind_precedence_and_ignores_related_links(self):
+        topics = [
+            {"id": 1, "tasks": [1, 2]},
+            {"id": 2, "tasks": [3]},
+            {"id": 3, "tasks": [4]},
+            {"id": 4, "tasks": [5]},
+        ]
+        links = [
+            {"from": 1, "to": 2, "kind": "supports"},
+            {"from": 1, "to": 2, "kind": "soft_prerequisite"},
+            {"from": 1, "to": 2, "kind": "related"},
+            {"from": 2, "to": 3, "kind": "soft_prerequisite"},
+            {"from": 2, "to": 3, "kind": "prerequisite"},
+            {"from": 3, "to": 4, "kind": "related"},
+        ]
+
+        self.assertEqual(
+            build_task_edges(topics, links),
+            [
+                {"from": 1, "to": 3, "weight": 2, "kind": "soft_prerequisite"},
+                {"from": 2, "to": 3, "weight": 2, "kind": "soft_prerequisite"},
+                {"from": 3, "to": 4, "weight": 2, "kind": "prerequisite"},
+            ],
+        )
+
+    def test_identical_multi_task_memberships_are_internal(self):
+        topics = [
+            {"id": 1, "tasks": [7, 10, 12]},
+            {"id": 2, "tasks": [7, 10, 12]},
+        ]
+
+        self.assertEqual(
+            build_task_edges(
+                topics,
+                [{"from": 1, "to": 2, "kind": "prerequisite"}],
+            ),
+            [],
+        )
+
+    def test_disjoint_target_receives_each_source_task_edge(self):
+        topics = [
+            {"id": 1, "tasks": [7, 10]},
+            {"id": 2, "tasks": [14]},
+        ]
+
+        self.assertEqual(
+            build_task_edges(
+                topics,
+                [{"from": 1, "to": 2, "kind": "supports"}],
+            ),
+            [
+                {"from": 7, "to": 14, "weight": 1, "kind": "supports"},
+                {"from": 10, "to": 14, "weight": 1, "kind": "supports"},
+            ],
+        )
+
+    def test_shared_source_task_suppresses_cross_task_edge(self):
+        topics = [
+            {"id": 1, "tasks": [7]},
+            {"id": 2, "tasks": [7, 14]},
+        ]
+
+        self.assertEqual(
+            build_task_edges(
+                topics,
+                [{"from": 1, "to": 2, "kind": "prerequisite"}],
+            ),
+            [],
+        )
+
+    def test_broad_prerequisite_topic_does_not_contribute_edges(self):
+        topics = [
+            {"id": 1, "tasks": [1, 2, 3]},
+            {"id": 2, "tasks": [14]},
+        ]
+
+        self.assertEqual(
+            build_task_edges(
+                topics,
+                [{"from": 1, "to": 2, "kind": "prerequisite"}],
+            ),
+            [],
+        )
+
+    def test_heavier_edge_wins_over_reverse_edge(self):
+        topics = [
+            {"id": 1, "tasks": [1]},
+            {"id": 2, "tasks": [2]},
+            {"id": 3, "tasks": [1]},
+            {"id": 4, "tasks": [2]},
+        ]
+        links = [
+            {"from": 1, "to": 2, "kind": "supports"},
+            {"from": 3, "to": 4, "kind": "prerequisite"},
+            {"from": 2, "to": 1, "kind": "soft_prerequisite"},
+        ]
+
+        self.assertEqual(
+            build_task_edges(topics, links),
+            [{"from": 1, "to": 2, "weight": 2, "kind": "prerequisite"}],
+        )
+
+    def test_equal_reverse_edges_are_both_dropped(self):
+        topics = [
+            {"id": 1, "tasks": [1]},
+            {"id": 2, "tasks": [2]},
+        ]
+        links = [
+            {"from": 1, "to": 2, "kind": "prerequisite"},
+            {"from": 2, "to": 1, "kind": "supports"},
+        ]
+
+        self.assertEqual(build_task_edges(topics, links), [])
+
+    def test_kind_is_plain_string_when_link_uses_enum_member(self):
+        topics = [
+            {"id": 1, "tasks": [1]},
+            {"id": 2, "tasks": [2]},
+        ]
+
+        edge = build_task_edges(
+            topics,
+            [
+                {
+                    "from": 1,
+                    "to": 2,
+                    "kind": KnowledgeDependency.Kind.PREREQUISITE,
+                }
+            ],
+        )[0]
+
+        self.assertIs(type(edge["kind"]), str)
+        self.assertEqual(edge["kind"], "prerequisite")
+
+
+class KnowledgeMapPayloadTests(TestCase):
+    def setUp(self):
+        self.student = make_student("map-payload")
+        self.cluster = TopicCluster.objects.create(title="Карта")
+        self.first = make_node(
+            "map-first", cluster=self.cluster, ege_task_numbers=[1]
+        )
+        self.second = make_node(
+            "map-second", cluster=self.cluster, ege_task_numbers=[1]
+        )
+        ExamProfile.objects.filter(is_active=True).update(is_active=False)
+        self.profile = ExamProfile.objects.create(
+            year=2031,
+            title="ЕГЭ-2031",
+            max_primary_score=2,
+            primary_to_scaled=[0, 50, 100],
+            is_active=True,
+        )
+        ExamTask.objects.create(
+            profile=self.profile,
+            number=1,
+            exam_part=1,
+            max_score=1,
+            title="С темами",
+        )
+        ExamTask.objects.create(
+            profile=self.profile,
+            number=2,
+            exam_part=2,
+            max_score=1,
+            title="Без тем",
+        )
+
+    def test_task_mastery_is_mean_and_empty_task_is_zero(self):
+        set_mastery(self.student, self.first, 50)
+        set_mastery(self.student, self.second, 81)
+
+        tasks = knowledge_map_context(self.student)["map"]["tasks"]
+
+        self.assertEqual(
+            tasks[0],
+            {
+                "number": 1,
+                "part": 1,
+                "points": 1,
+                "title": "С темами",
+                "mastery": 66,
+                "topic_count": 2,
+                "mastered_count": 1,
+                "unreachable_count": 0,
+            },
+        )
+        self.assertEqual(tasks[1]["mastery"], 0)
+        self.assertEqual(tasks[1]["topic_count"], 0)
+
+    def test_without_active_profile_tasks_are_empty_and_topic_numbers_remain(self):
+        self.profile.is_active = False
+        self.profile.save(update_fields=["is_active"])
+
+        payload = knowledge_map_context(self.student)["map"]
+
+        self.assertEqual(payload["tasks"], [])
+        self.assertEqual(
+            {topic["id"]: topic["tasks"] for topic in payload["topics"]},
+            {self.first.id: [1], self.second.id: [1]},
+        )
+
+    def test_links_carry_raw_values_for_all_four_kinds(self):
+        source = make_node("map-source", cluster=self.cluster)
+        targets = {
+            kind: make_node(f"map-{kind}", cluster=self.cluster)
+            for kind in KnowledgeDependency.Kind.values
+        }
+        for kind, target in targets.items():
+            KnowledgeDependency.objects.create(
+                node=target, prerequisite=source, kind=kind
+            )
+
+        links = knowledge_map_context(self.student)["map"]["links"]
+
+        self.assertEqual(
+            {
+                (link["from"], link["to"]): link["kind"]
+                for link in links
+                if link["from"] == source.id
+            },
+            {(source.id, target.id): kind for kind, target in targets.items()},
+        )
+
+
 class BackofficeCabinetTests(TestCase):
     @classmethod
     def setUpTestData(cls):
@@ -41,8 +288,11 @@ class BackofficeCabinetTests(TestCase):
         cls.student = User.objects.get(username="student")
         cls.expert = User.objects.get(username="expert")
         cls.methodist = User.objects.get(username="methodist")
-        cls.review = ExpertReviewRequest.objects.get(
-            status=ExpertReviewRequest.Status.SUBMITTED
+        cls.review = ExpertReviewRequest.objects.create(
+            student=cls.student.student_profile,
+            assignment=Assignment.objects.order_by("pk").first(),
+            solution_file="solutions/review-fixture.jpg",
+            status=ExpertReviewRequest.Status.SUBMITTED,
         )
         ExpertReviewRequest.objects.filter(pk=cls.review.pk).update(
             created_at=timezone.now() - timedelta(hours=cls.review.sla_hours + 1)
@@ -66,13 +316,18 @@ class BackofficeCabinetTests(TestCase):
         self.assertContains(response, self.review.assignment.title)
         self.assertContains(response, "просрочено")
 
-        for user in (self.student, self.methodist):
+        for user in (self.student,):
             with self.subTest(user=user.username):
                 self.client.force_login(user)
                 response = self.client.get(reverse("expert_queue"))
                 self.assertEqual(response.status_code, 200)
                 self.assertContains(response, "Кабинет эксперта недоступен")
                 self.assertNotContains(response, self.review.assignment.title)
+
+        self.client.force_login(self.methodist)
+        response = self.client.get(reverse("expert_queue"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, self.review.assignment.title)
 
     def test_methodist_access_and_expert_gets_placeholder(self):
         self.client.force_login(self.methodist)
@@ -101,6 +356,24 @@ class BackofficeCabinetTests(TestCase):
             self.assertContains(response, f"К{number}")
         self.assertContains(response, "неверный метод")
         self.assertNotContains(response, "тип уточняется")
+
+    def test_assigned_review_is_hidden_from_other_expert_but_visible_to_methodist(self):
+        self.review.reviewer = User.objects.create_user(
+            username="assigned-reviewer", role=User.Role.EXPERT
+        )
+        self.review.save(update_fields=["reviewer"])
+
+        self.client.force_login(self.expert)
+        queue = self.client.get(reverse("expert_queue"))
+        page = self.client.get(reverse("expert_review", args=[self.review.id]))
+        self.assertNotContains(queue, self.review.assignment.title)
+        self.assertEqual(page.status_code, 404)
+
+        self.client.force_login(self.methodist)
+        queue = self.client.get(reverse("expert_queue"))
+        page = self.client.get(reverse("expert_review", args=[self.review.id]))
+        self.assertContains(queue, self.review.assignment.title)
+        self.assertEqual(page.status_code, 200)
 
     def test_methodist_lists_assignment_without_reference_solution(self):
         gap = Assignment.objects.create(
@@ -153,7 +426,16 @@ class StudentCabinetTests(TestCase):
     def setUpTestData(cls):
         call_command("seed_demo", verbosity=0)
         cls.user = User.objects.get(username="student")
-        cls.node = KnowledgeNode.objects.get(code="frac-powers")
+        assignment = Assignment.objects.order_by("pk").first()
+        cls.node = assignment.skill_tags.select_related("node").first().node
+        Lesson.objects.create(
+            node=cls.node,
+            title="Опубликованный урок для теста",
+            status=Lesson.Status.PUBLISHED,
+            published_at=timezone.now(),
+        )
+        exam = MockExam.objects.create(title="Пробник для теста")
+        exam.assignments.set(Assignment.objects.order_by("pk")[:8])
 
     def setUp(self):
         self.client.force_login(self.user)
@@ -221,12 +503,15 @@ class StudentCabinetTests(TestCase):
         self.assertContains(response, 'id="i-flame"')
         self.assertContains(response, 'href="#i-home"')
 
-    def test_knowledge_map_contains_seed_nodes(self):
+    def test_knowledge_map_contains_methodist_nodes(self):
         response = self.client.get(reverse("knowledge_map"))
-        self.assertContains(response, "Действия с дробями и степенями")
-        self.assertContains(response, "Линейные и квадратные уравнения")
-        self.assertContains(response, "нужно 50%")
-        self.assertContains(response, "сейчас 0%")
+        payload = response.context["map"]
+        titles = {topic["title"] for topic in payload["topics"]}
+
+        self.assertIn(self.node.title, titles)
+        self.assertEqual(len(payload["topics"]), 267)
+        self.assertTrue(payload["links"])
+        self.assertTrue(any(not link["met"] for link in payload["links"]))
 
     def test_track_page_contains_cluster_sections_and_path_points(self):
         response = self.client.get(reverse("track"))
@@ -385,25 +670,18 @@ class DesignSystemTests(TestCase):
     def setUp(self):
         self.client.force_login(self.user)
 
-    def test_map_ships_graph_layout_with_nodes_and_edges(self):
+    def test_map_ships_topics_links_and_json_payload(self):
         response = self.client.get(reverse("knowledge_map"))
-        graph = response.context["graph"]
+        map_payload = response.context["map"]
 
-        self.assertEqual(len(graph["nodes"]), KnowledgeNode.objects.count())
-        self.assertTrue(graph["edges"])
-        self.assertContains(response, "graph-data")
-
-    def test_graph_nodes_never_overlap_each_other(self):
-        graph = self.client.get(reverse("knowledge_map")).context["graph"]
-
-        for first in graph["nodes"]:
-            for second in graph["nodes"]:
-                if first["id"] >= second["id"]:
-                    continue
-                distance = (
-                    (first["x"] - second["x"]) ** 2 + (first["y"] - second["y"]) ** 2
-                ) ** 0.5
-                self.assertGreater(distance, 70, f"{first['title']} и {second['title']}")
+        self.assertEqual(
+            len(map_payload["topics"]),
+            KnowledgeNode.objects.exclude(
+                node_type=KnowledgeNode.NodeType.GROUP
+            ).count(),
+        )
+        self.assertTrue(map_payload["links"])
+        self.assertContains(response, 'id="map-data"')
 
     def test_dashboard_gauge_uses_primary_points_with_target_and_interval(self):
         gauge = self.client.get(reverse("dashboard")).context["gauge"]
@@ -419,7 +697,10 @@ class DesignSystemTests(TestCase):
     def test_forecast_page_shows_profile_coverage(self):
         response = self.client.get(reverse("forecast"))
 
-        self.assertEqual(response.context["coverage"]["unmapped_numbers"], [])
+        unmapped = response.context["coverage"]["unmapped_numbers"]
+        self.assertTrue(unmapped)
+        self.assertNotIn(7, unmapped)
+        self.assertNotIn(8, unmapped)
         self.assertContains(response, "Покрытие профиля экзамена")
 
     def test_shop_speaks_about_sigmas_and_shows_the_token(self):
@@ -439,6 +720,24 @@ class CompletionAndVerdictTests(TestCase):
     def setUpTestData(cls):
         call_command("seed_demo", verbosity=0)
         cls.user = User.objects.get(username="student")
+        cls.node = (
+            Assignment.objects.order_by("pk").first()
+            .skill_tags.select_related("node").first().node
+        )
+        Lesson.objects.create(
+            node=cls.node,
+            title="Урок для проверки завершения",
+            status=Lesson.Status.PUBLISHED,
+            published_at=timezone.now(),
+        )
+        cls.part2 = Assignment.objects.create(
+            title="Задача второй части для теста",
+            statement="Решите уравнение.",
+            reference_solution="Обоснуйте каждый шаг.",
+            exam_part=Assignment.Part.PART2,
+            max_score=1,
+        )
+        cls.part2.skill_tags.create(node=cls.node)
 
     def setUp(self):
         self.client.force_login(self.user)
@@ -455,7 +754,7 @@ class CompletionAndVerdictTests(TestCase):
         return assignments.count()
 
     def test_lesson_point_is_done_once_every_task_is_solved(self):
-        node = KnowledgeNode.objects.get(code="frac-powers")
+        node = self.node
         self.assertTrue(self._solve_all_tasks(node))
 
         points = [
@@ -491,7 +790,7 @@ class CompletionAndVerdictTests(TestCase):
         from apps.accounts.models import User as UserModel
         from apps.expert_review.services import finish_review, submit_solution
 
-        assignment = Assignment.objects.filter(exam_part=2).first()
+        assignment = self.part2
         review = submit_solution(
             self.student, assignment, ContentFile(b"\xff\xd8\xff\xe0jpeg", name="s.jpg")
         )
@@ -513,7 +812,7 @@ class CompletionAndVerdictTests(TestCase):
 
         from apps.expert_review.services import submit_solution
 
-        assignment = Assignment.objects.filter(exam_part=2).first()
+        assignment = self.part2
         submit_solution(
             self.student, assignment, ContentFile(b"\xff\xd8\xff\xe0jpeg", name="s.jpg")
         )
@@ -582,6 +881,7 @@ class ShopAndDailyVisualTests(TestCase):
     def setUpTestData(cls):
         call_command("seed_demo", verbosity=0)
         cls.user = User.objects.get(username="student")
+        create_homework_and_challenge(cls.user.student_profile)
 
     def setUp(self):
         self.client.force_login(self.user)
@@ -649,6 +949,7 @@ class HomeworkAndDailyPageTests(TestCase):
     def setUpTestData(cls):
         call_command("seed_demo", verbosity=0)
         cls.user = User.objects.get(username="student")
+        create_homework_and_challenge(cls.user.student_profile)
 
     def setUp(self):
         self.client.force_login(self.user)
@@ -717,7 +1018,10 @@ class ProgressFeedbackTests(TestCase):
     def setUpTestData(cls):
         call_command("seed_demo", verbosity=0)
         cls.user = User.objects.get(username="student")
-        cls.node = KnowledgeNode.objects.get(code="frac-powers")
+        cls.node = (
+            Assignment.objects.order_by("pk").first()
+            .skill_tags.select_related("node").first().node
+        )
 
     def setUp(self):
         self.client.force_login(self.user)
