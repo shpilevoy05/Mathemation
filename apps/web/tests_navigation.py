@@ -258,7 +258,7 @@ class ThemeCssTests(SimpleTestCase):
         self.assertIn("text-overflow: ellipsis", mobile)
         # Серпантин на телефоне — тот же поворот влево-вправо, только уже.
         self.assertIn(".track-path { --track-swing: 40px; }", mobile)
-        self.assertIn("padding-inline: 16px", mobile)
+        self.assertIn("padding-inline: var(--space-4)", mobile)
 
     def test_track_alternates_sides_without_moving_the_node(self):
         # Точки чередуются строго слева и справа, а подпись вынесена из потока:
