@@ -36,7 +36,12 @@ def would_create_cycle(
         visited.update(frontier)
         prerequisite_ids = set(
             KnowledgeDependency.objects.filter(
-                node_id__in=frontier, kind=KnowledgeDependency.Kind.PREREQUISITE
+                node_id__in=frontier,
+                kind__in=(
+                    KnowledgeDependency.Kind.PREREQUISITE,
+                    KnowledgeDependency.Kind.SOFT_PREREQUISITE,
+                    KnowledgeDependency.Kind.SUPPORTS,
+                ),
             )
             .exclude(pk=exclude_dependency_id)
             .values_list("prerequisite_id", flat=True)
@@ -229,7 +234,11 @@ def node_states(student) -> dict[int, dict]:
                 "title": dependency.prerequisite.title,
             }
             for dependency in dependencies
-            if not dependency.is_gate
+            if dependency.kind
+            in (
+                KnowledgeDependency.Kind.SOFT_PREREQUISITE,
+                KnowledgeDependency.Kind.SUPPORTS,
+            )
         ]
         unmet_conditions = []
         for dependency in gate_dependencies:

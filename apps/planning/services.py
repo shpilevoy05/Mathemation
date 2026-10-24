@@ -45,11 +45,12 @@ def _engine_params(profile=None) -> EngineParams:
 
 
 def _graph_edges(ids: set[int]) -> list[EdgeDTO]:
-    """Рёбра для движка — только обязательные.
+    """Передать движку только обязательные связи.
 
-    Поддерживающая связь объясняет порядок, но не закрывает тему; если отдать
-    её движку как зависимость, план начнёт ждать освоения того, без чего тема
-    решается.
+    Движок считает каждое ребро воротами: ждёт достижения ``min_mastery`` и
+    принудительно включает неосвоенный предшественник в план. Поэтому только
+    обязательные связи одновременно закрывают тему и задают порядок плана;
+    желательные, поддерживающие и близкие связи в движок не передаются.
     """
     return [
         EdgeDTO(
@@ -82,6 +83,7 @@ def _node_dto(node, mastery: float = 0.0) -> NodeState:
         weight=float(node.weight),
         cluster_weight=float(node.cluster.exam_weight),
         hours=float(node.effective_hours),
+        is_embedded=node.is_embedded,
     )
 
 
@@ -93,11 +95,8 @@ def _topological_order(nodes):
     return [by_id[state.node_id] for state in ordered]
 
 
-def _ordered_pending_nodes_and_params(student) -> tuple[list[KnowledgeNode], EngineParams]:
-    """Неосвоенные узлы в порядке изучения (зависимости + вес в баллах).
-
-    Используется и планировщиком, и симуляцией потолка прогноза.
-    """
+def _pending_nodes_and_params(student):
+    """Неосвоенные узлы, mastery и параметры без затрат на сортировку."""
     masteries = mastery_map(student)
     mastered_node_ids = SkillMastery.objects.filter(student=student).filter(
         models.Q(peak_mastery__gte=settings.MASTERY_THRESHOLD)
@@ -106,12 +105,21 @@ def _ordered_pending_nodes_and_params(student) -> tuple[list[KnowledgeNode], Eng
     nodes = list(
         _planned_nodes().exclude(pk__in=mastered_node_ids).select_related("cluster")
     )
+    weight_set = task_weights_for_nodes(nodes)
+    params = _engine_params(weight_set.profile)
+    return nodes, masteries, weight_set, params
+
+
+def _ordered_pending_nodes_and_params(student) -> tuple[list[KnowledgeNode], EngineParams]:
+    """Неосвоенные узлы в порядке изучения (зависимости + вес в баллах).
+
+    Используется и планировщиком, и симуляцией потолка прогноза.
+    """
+    nodes, masteries, weight_set, params = _pending_nodes_and_params(student)
     ids = {node.id for node in nodes}
     edges = _graph_edges(ids)
     by_id = {node.id: node for node in nodes}
     states = [_node_dto(node, masteries.get(node.id, 0.0)) for node in nodes]
-    weight_set = task_weights_for_nodes(nodes)
-    params = _engine_params(weight_set.profile)
     ordered = greedy_plan(states, edges, weight_set.weights, params)
     return [by_id[state.node_id] for state in ordered], params
 
@@ -216,6 +224,8 @@ def _items_to_carry_into_new_plan(plan: StudyPlan | None, exam_date) -> list[Stu
 def _copy_carried_items(items: list[StudyPlanItem], plan: StudyPlan) -> set[tuple[int, str]]:
     carried_pairs = set()
     for item in items:
+        if item.node_id and item.node.is_embedded:
+            continue
         StudyPlanItem.objects.create(
             plan=plan,
             node_id=item.node_id,
@@ -241,6 +251,8 @@ def _node_cost_hours(node, mastery: float, params: EngineParams) -> float:
 
 
 def review_cost_hours(node: KnowledgeNode) -> float:
+    if node.is_embedded:
+        return 0.0
     if node.is_micro_skill:
         return float(settings.PLAN_REVIEW_MICRO_HOURS)
     if node.exam_part == KnowledgeNode.Part.PART2:
@@ -465,6 +477,7 @@ def _fill_plan_items(
     scheduled_review_dates: dict[int, set[date]] = {}
     review_masteries = list(
         SkillMastery.objects.filter(student=student)
+        .filter(node__is_embedded=False)
         .filter(
             models.Q(peak_mastery__gte=settings.MASTERY_THRESHOLD)
             | models.Q(status=SkillMastery.Status.DECAYED)
@@ -570,6 +583,8 @@ def _fill_plan_items(
     week = 0
     unplanned = 0
     for node in nodes:
+        if node.is_embedded:
+            continue
         node_hours = _node_cost_hours(node, masteries.get(node.id, 0.0), params)
         while (
             checkpoint_hours.get(week, 0.0)
@@ -621,10 +636,9 @@ def recommended_weekly_hours(student, exam_date=None) -> int | None:
     exam_date = exam_date or student.exam_date
     if exam_date is None:
         return None
-    nodes, params = _ordered_pending_nodes_and_params(student)
+    nodes, masteries, _weight_set, params = _pending_nodes_and_params(student)
     if not nodes:
         return 0
-    masteries = mastery_map(student)
     total_hours = sum(
         _node_cost_hours(node, masteries.get(node.id, 0.0), params)
         for node in nodes
@@ -778,6 +792,8 @@ def get_active_plan(student) -> StudyPlan | None:
 def reinsert_node(student, node, reason: str, description: str = "",
                   is_major: bool = False, in_days: int = 1) -> StudyPlanItem | None:
     """Return a topic to the active plan (frequent mistakes, poor mock, decay)."""
+    if node.is_embedded:
+        return None
     plan = get_active_plan(student)
     if plan is None:
         return None

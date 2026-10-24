@@ -8,6 +8,7 @@
 коду навыка, поэтому новая версия книги применяется заменой модуля.
 """
 
-from . import ege13
+from . import ege2027
 
-MARKUP_SETS = {"ege13": ege13}
+MARKUP_SETS = {"ege2027": ege2027}
+MARKUP_ALIASES = {"ege13": "ege2027", "ege14": "ege2027"}

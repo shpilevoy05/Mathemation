@@ -92,6 +92,14 @@ class KnowledgeNode(models.Model):
     # тригонометрической задачи). В прогноз по номеру своей задачи он не идёт:
     # иначе номер получал бы баллы за чужое умение.
     is_cross_domain = models.BooleanField(default=False)
+    is_embedded = models.BooleanField(
+        default=False,
+        verbose_name="Встроенный навык",
+        help_text=(
+            "Отслеживается в освоении, но не получает отдельного времени "
+            "и отдельных пунктов плана"
+        ),
+    )
     # Часы на освоение узла. 0 — дефолт по части экзамена: тема второй части
     # дороже короткой задачи первой. Используется планом и потолком.
     hours_estimate = models.FloatField(default=0)
@@ -129,6 +137,8 @@ class KnowledgeNode(models.Model):
     @property
     def effective_hours(self) -> float:
         """Оценка часов: своя, иначе дефолт по части экзамена."""
+        if self.is_embedded:
+            return 0.0
         if self.hours_estimate and self.hours_estimate > 0:
             return float(self.hours_estimate)
         return float(
@@ -142,26 +152,26 @@ class KnowledgeNode(models.Model):
 
 
 class KnowledgeDependency(models.Model):
-    """Связь между навыками. Два вида, и это разные обещания ученику.
+    """Связь между навыками одного из четырёх методических видов.
 
     Обязательная связь — ворота: пока предшественник не освоен до порога, тема
-    закрыта. Поддерживающая — только порядок и объяснение «почему сейчас
-    именно это»: она помогает понять, но не запрещает начинать.
-
-    Разделение не косметическое. В методической разметке поддерживающих связей
-    треть, и если считать их воротами, граф захлопнется: простейшие уравнения
-    окажутся закрыты до освоения обратных функций, которые для них не нужны.
+    закрыта. Желательная задаёт порядок изучения, но не закрывает тему.
+    Поддерживающая показывает полезный направленный контекст, не влияя на
+    ворота или порядок. Близкая тема — ненаправленная смысловая связь, поэтому
+    она не участвует ни в порядке, ни в проверке циклов.
     """
 
     class Kind(models.TextChoices):
         PREREQUISITE = "prerequisite", "Обязательная"
+        SOFT_PREREQUISITE = "soft_prerequisite", "Желательная"
         SUPPORTS = "supports", "Поддерживающая"
+        RELATED = "related", "Близкая тема"
 
     node = models.ForeignKey(KnowledgeNode, on_delete=models.CASCADE, related_name="dependencies")
     prerequisite = models.ForeignKey(
         KnowledgeNode, on_delete=models.CASCADE, related_name="dependents"
     )
-    kind = models.CharField(max_length=16, choices=Kind.choices, default=Kind.PREREQUISITE)
+    kind = models.CharField(max_length=24, choices=Kind.choices, default=Kind.PREREQUISITE)
     min_mastery = models.PositiveSmallIntegerField(
         default=70,
         validators=[MinValueValidator(0), MaxValueValidator(100)],
@@ -189,9 +199,8 @@ class KnowledgeDependency(models.Model):
         в конец, а планировщик и потолок считали по искажённому порядку без
         единой ошибки.
 
-        Проверяем только обязательные связи: порядок изучения задают они, а
-        поддерживающие могут быть и взаимными — «одно помогает понять другое»
-        в обе стороны это нормальное методическое утверждение.
+        Проверяем три направленных вида связи. Близкие темы ненаправленные и
+        могут быть взаимными: «одно связано с другим» не образует цикл порядка.
         """
         if self.node_id is None or self.prerequisite_id is None:
             return
@@ -201,7 +210,7 @@ class KnowledgeDependency(models.Model):
         # не открывает и не закрывает. Разметка ведёт связи между навыками.
         if self.node.is_group or self.prerequisite.is_group:
             raise ValidationError("Связи ведутся между навыками, а не папками.")
-        if not self.is_gate:
+        if self.kind == self.Kind.RELATED:
             return
 
         from .services import would_create_cycle

@@ -1,89 +1,80 @@
-"""Разметка в коде: целостность данных и безопасность загрузки.
+"""Integrity and loader tests for the unified EGE-2027 knowledge graph."""
 
-Лист QA книги проверял разметку глазами перед передачей. Здесь те же проверки
-идут в CI: разметка стала кодом, а значит ошибка в ней ломает сборку, а не
-обнаруживается на ученике через месяц.
-"""
+from collections import Counter
+from io import StringIO
 
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.test import TestCase
-from io import StringIO
 
 from apps.content.models import AssignmentSkillTag
 from apps.practice.tests import make_assignment
 
-from .markup import MARKUP_SETS, ege13
+from .markup import MARKUP_ALIASES, MARKUP_SETS, ege2027
 from .markup_loader import load_markup
-from .models import KnowledgeDependency, KnowledgeNode
+from .models import KnowledgeDependency, KnowledgeNode, TopicCluster
 from .services import would_create_cycle
 from .tests import make_student
 
 
 class MarkupIntegrityTests(TestCase):
-    """Проверки самих данных — без базы: ошибку видно до загрузки."""
+    def test_counts_match_the_unified_graph(self):
+        self.assertEqual(len(ege2027.CLUSTERS), 13)
+        self.assertEqual(len(ege2027.SKILLS), 275)
+        self.assertEqual(
+            Counter(skill["node_type"] for skill in ege2027.SKILLS),
+            {"atomic": 267, "group": 8},
+        )
+        self.assertEqual(len(ege2027.EDGES), 307)
+        self.assertEqual(
+            Counter(edge["kind"] for edge in ege2027.EDGES),
+            {
+                "prerequisite": 195,
+                "supports": 110,
+                "related": 2,
+            },
+        )
 
-    def test_counts_match_the_book(self):
-        groups = [s for s in ege13.SKILLS if s["node_type"] == "group"]
-
-        self.assertEqual(len(ege13.SKILLS), 66)
-        self.assertEqual(len(groups), 5)
-        self.assertEqual(len(ege13.SKILLS) - len(groups), 61)
-        self.assertEqual(len(ege13.EDGES), 60)
-
-    def test_codes_are_unique(self):
-        codes = [skill["code"] for skill in ege13.SKILLS]
-
-        self.assertEqual(len(codes), len(set(codes)))
-
-    def test_every_parent_exists_and_is_a_folder(self):
-        by_code = {skill["code"]: skill for skill in ege13.SKILLS}
-
-        for skill in ege13.SKILLS:
+    def test_codes_parents_clusters_and_edges_are_valid(self):
+        by_code = {skill["code"]: skill for skill in ege2027.SKILLS}
+        cluster_titles = {cluster["title"] for cluster in ege2027.CLUSTERS}
+        self.assertEqual(len(by_code), len(ege2027.SKILLS))
+        parents = {skill.get("parent") for skill in ege2027.SKILLS}
+        for skill in ege2027.SKILLS:
+            self.assertIn(skill["cluster"], cluster_titles)
             parent_code = skill.get("parent")
-            if not parent_code:
-                continue
-            self.assertIn(parent_code, by_code, f"{skill['code']}: нет родителя {parent_code}")
-            self.assertEqual(by_code[parent_code]["node_type"], "group", parent_code)
-            self.assertEqual(skill["node_type"], "atomic", skill["code"])
-
-    def test_every_folder_has_children(self):
-        parents = {skill.get("parent") for skill in ege13.SKILLS}
-
-        for skill in ege13.SKILLS:
+            if parent_code:
+                self.assertIn(parent_code, by_code)
+                self.assertEqual(by_code[parent_code]["node_type"], "group")
+                self.assertEqual(skill["node_type"], "atomic")
             if skill["node_type"] == "group":
-                self.assertIn(skill["code"], parents, f"папка без детей: {skill['code']}")
+                self.assertIn(skill["code"], parents)
+                self.assertEqual(skill["ege_task_numbers"], [])
 
-    def test_edges_reference_known_skills(self):
-        codes = {skill["code"] for skill in ege13.SKILLS}
+        pairs = set()
+        groups = {
+            skill["code"] for skill in ege2027.SKILLS
+            if skill["node_type"] == "group"
+        }
+        for edge in ege2027.EDGES:
+            pair = (edge["prerequisite"], edge["node"])
+            self.assertNotIn(pair, pairs)
+            pairs.add(pair)
+            self.assertIn(edge["prerequisite"], by_code)
+            self.assertIn(edge["node"], by_code)
+            self.assertNotEqual(*pair)
+            self.assertNotIn(edge["prerequisite"], groups)
+            self.assertNotIn(edge["node"], groups)
+            self.assertIn(edge["kind"], KnowledgeDependency.Kind.values)
 
-        for edge in ege13.EDGES:
-            self.assertIn(edge["prerequisite"], codes)
-            self.assertIn(edge["node"], codes)
-            self.assertNotEqual(edge["prerequisite"], edge["node"])
-
-    def test_edges_never_touch_folders(self):
-        folders = {s["code"] for s in ege13.SKILLS if s["node_type"] == "group"}
-
-        for edge in ege13.EDGES:
-            self.assertNotIn(edge["prerequisite"], folders)
-            self.assertNotIn(edge["node"], folders)
-
-    def test_edges_are_unique(self):
-        pairs = [(edge["prerequisite"], edge["node"]) for edge in ege13.EDGES]
-
-        self.assertEqual(len(pairs), len(set(pairs)))
-
-    def test_gates_form_an_acyclic_graph(self):
-        gates: dict[str, list[str]] = {}
-        for edge in ege13.EDGES:
-            if edge.get("kind", "prerequisite") == "prerequisite":
+    def test_prerequisite_edges_are_acyclic(self):
+        gates = {}
+        for edge in ege2027.EDGES:
+            if edge["kind"] == KnowledgeDependency.Kind.PREREQUISITE:
                 gates.setdefault(edge["node"], []).append(edge["prerequisite"])
+        state = {}
 
-        # Обход в глубину с цветами: серый узел на пути означает цикл.
-        state: dict[str, int] = {}
-
-        def visit(code: str) -> None:
+        def visit(code):
             if state.get(code) == 2:
                 return
             self.assertNotEqual(state.get(code), 1, f"цикл через {code}")
@@ -92,206 +83,283 @@ class MarkupIntegrityTests(TestCase):
                 visit(prerequisite)
             state[code] = 2
 
-        for code in list(gates):
+        for code in gates:
             visit(code)
 
-    def test_gate_count_matches_the_hard_dependencies_of_the_book(self):
-        gates = [e for e in ege13.EDGES if e.get("kind", "prerequisite") == "prerequisite"]
-
-        # 33 жёстких prerequisite книги; остальные 27 — поддерживающие,
-        # включая шесть мягких prerequisite.
-        self.assertEqual(len(gates), 33)
-
-    def test_every_markup_set_declares_its_version(self):
-        for name, markup in MARKUP_SETS.items():
-            self.assertTrue(getattr(markup, "VERSION", ""), name)
-            self.assertTrue(markup.CLUSTER.get("title"), name)
+    def test_registry_and_aliases(self):
+        self.assertEqual(MARKUP_SETS, {"ege2027": ege2027})
+        self.assertEqual(
+            MARKUP_ALIASES, {"ege13": "ege2027", "ege14": "ege2027"}
+        )
 
 
 class MarkupLoadTests(TestCase):
     def setUp(self):
-        self.report = load_markup("ege13")
+        self.report = load_markup("ege2027")
 
-    def test_graph_matches_the_markup(self):
-        self.assertEqual(len(self.report.created), 66)
-        self.assertEqual(KnowledgeNode.objects.filter(code__startswith="SK-MA-").count(), 66)
-        self.assertEqual(KnowledgeDependency.objects.count(), 60)
+    def test_fresh_load_and_idempotent_second_run(self):
+        self.assertEqual(len(self.report.clusters_created), 13)
+        self.assertEqual(len(self.report.created), 275)
+        self.assertEqual(KnowledgeNode.objects.count(), 275)
+        self.assertEqual(KnowledgeNode.objects.filter(node_type="group").count(), 8)
+        self.assertEqual(KnowledgeDependency.objects.count(), 307)
         self.assertEqual(
-            KnowledgeDependency.objects.filter(
-                kind=KnowledgeDependency.Kind.PREREQUISITE
-            ).count(),
-            33,
+            Counter(KnowledgeDependency.objects.values_list("kind", flat=True)),
+            {
+                "prerequisite": 195,
+                "supports": 110,
+                "related": 2,
+            },
         )
 
-    def test_repeat_changes_nothing(self):
-        second = load_markup("ege13")
-
+        second = load_markup("ege2027")
         self.assertFalse(second.has_changes)
-        self.assertEqual(second.unchanged, 66)
+        self.assertEqual(second.unchanged, 275)
+        self.assertEqual(second.hours_changed, 0)
 
-    def test_folders_and_parents_arrive(self):
-        folder = KnowledgeNode.objects.get(code="SK-MA-0014")
-
-        self.assertTrue(folder.is_group)
-        self.assertEqual(folder.children.count(), 4)
-        self.assertTrue(all(not child.is_group for child in folder.children.all()))
-
-    def test_formatting_skill_goes_to_the_exam_layer(self):
-        node = KnowledgeNode.objects.get(code="SK-MA-0018")
-
-        # Оформление ответа не должно ронять предметное освоение.
-        self.assertEqual(node.layer, KnowledgeNode.Layer.EXAM_READINESS)
-
-    def test_proof_skill_is_marked_for_the_expert(self):
-        node = KnowledgeNode.objects.get(code="SK-MA-0017")
-
+    def test_skill_fields_come_from_each_markup_row(self):
+        row = next(skill for skill in ege2027.SKILLS if skill["code"] == "SK-MA-0017")
+        node = KnowledgeNode.objects.get(code=row["code"])
+        self.assertEqual(node.cluster.title, row["cluster"])
+        self.assertEqual(node.exam_part, row["exam_part"])
+        self.assertEqual(node.ege_task_numbers, row["ege_task_numbers"])
         self.assertEqual(node.assessment_mode, KnowledgeNode.AssessmentMode.RUBRIC)
+        self.assertEqual(node.layer, KnowledgeNode.Layer.SUBJECT)
+        self.assertEqual(node.group_aggregation, KnowledgeNode.GroupAggregation.AVERAGE)
 
-    def test_cross_domain_skill_is_not_credited_to_the_task_number(self):
-        borrowed = KnowledgeNode.objects.get(code="SK-MA-0059")
-        own = KnowledgeNode.objects.get(code="SK-MA-0001")
+        formatting = KnowledgeNode.objects.get(code="SK-MA-0018")
+        self.assertEqual(formatting.layer, KnowledgeNode.Layer.EXAM_READINESS)
 
-        self.assertTrue(borrowed.is_cross_domain)
-        self.assertEqual(borrowed.ege_task_numbers, [])
-        # Прототип получил номер 14 в структуре 2027 года.
-        self.assertEqual(own.ege_task_numbers, [14])
+    def test_cluster_updates_order_and_color_but_keeps_exam_weight(self):
+        cluster = TopicCluster.objects.get(title=ege2027.CLUSTERS[0]["title"])
+        cluster.order = 99
+        cluster.color = "#000000"
+        cluster.exam_weight = 4.25
+        cluster.save()
 
-    def test_folder_carries_no_task_number(self):
-        self.assertEqual(KnowledgeNode.objects.get(code="SK-MA-0014").ege_task_numbers, [])
+        report = load_markup("ege2027")
 
-    def test_changed_title_is_updated_in_place(self):
-        node = KnowledgeNode.objects.get(code="SK-MA-0001")
-        node.title = "Старое название"
-        node.save(update_fields=["title"])
+        cluster.refresh_from_db()
+        self.assertIn(cluster.title, report.clusters_updated)
+        self.assertEqual(cluster.order, ege2027.CLUSTERS[0]["order"])
+        self.assertEqual(cluster.color, ege2027.CLUSTERS[0]["color"])
+        self.assertEqual(cluster.exam_weight, 4.25)
 
-        report = load_markup("ege13")
+    def test_final_hours(self):
+        self.assertAlmostEqual(
+            KnowledgeNode.objects.get(code="SK-MA-0068").hours_estimate, 40 / 60,
+            places=3,
+        )
+        self.assertAlmostEqual(
+            KnowledgeNode.objects.get(code="SK-MA-0025").hours_estimate,
+            32.5 / 60,
+            places=3,
+        )
+        for code in ("SK-MA-0009", "SK-MA-0041"):
+            self.assertEqual(KnowledgeNode.objects.get(code=code).hours_estimate, 0)
+        self.assertEqual(KnowledgeNode.objects.get(code="SK-MA-0017").hours_estimate, 0)
+        self.assertFalse(
+            KnowledgeNode.objects.filter(node_type="group")
+            .exclude(hours_estimate=0).exists()
+        )
+        self.assertFalse(load_markup("ege2027").has_changes)
 
-        node.refresh_from_db()
-        self.assertIn("SK-MA-0001", report.updated)
-        self.assertNotEqual(node.title, "Старое название")
+    def test_embedded_flag_and_hours_are_loaded(self):
+        embedded = KnowledgeNode.objects.get(code="SK-MA-0076")
+        normal = KnowledgeNode.objects.get(code="SK-MA-0068")
+        self.assertTrue(embedded.is_embedded)
+        self.assertEqual(embedded.hours_estimate, 0)
+        self.assertEqual(embedded.effective_hours, 0)
+        self.assertFalse(normal.is_embedded)
+        self.assertAlmostEqual(normal.hours_estimate, 40 / 60, places=3)
 
-    def test_hand_edited_hours_survive_the_reload(self):
-        node = KnowledgeNode.objects.get(code="SK-MA-0001")
-        node.hours_estimate = 0.5
-        node.save(update_fields=["hours_estimate"])
+    def test_both_legacy_aliases_load_the_unified_set(self):
+        for alias in ("ege13", "ege14"):
+            with self.subTest(alias=alias):
+                report = load_markup(alias)
+                self.assertEqual(report.markup, "ege2027")
+                self.assertFalse(report.has_changes)
 
-        load_markup("ege13")
-
-        node.refresh_from_db()
-        # Часами и весом управляет методист в панели: разметка их не трогает.
-        self.assertEqual(node.hours_estimate, 0.5)
-
-    def test_dry_run_writes_nothing(self):
-        KnowledgeNode.objects.filter(code="SK-MA-0001").update(title="Черновик")
-
-        report = load_markup("ege13", dry_run=True)
-
-        self.assertTrue(report.has_changes)
-        self.assertEqual(
-            KnowledgeNode.objects.get(code="SK-MA-0001").title, "Черновик"
+    def test_legacy_nodes_move_update_and_cluster_is_removed(self):
+        KnowledgeDependency.objects.all().delete()
+        KnowledgeNode.objects.update(parent=None)
+        KnowledgeNode.objects.all().delete()
+        TopicCluster.objects.all().delete()
+        legacy = TopicCluster.objects.create(title="Тригонометрия (задание 14)")
+        old_0001 = KnowledgeNode.objects.create(
+            code="SK-MA-0001", title="Старое название", cluster=legacy
+        )
+        old_0022 = KnowledgeNode.objects.create(
+            code="SK-MA-0022",
+            title="Преобразовывать sin 2t в произведение 2sin t cos t",
+            cluster=legacy,
+        )
+        node_0010 = KnowledgeNode.objects.create(
+            code="SK-MA-0010", title="Старое название", cluster=legacy
+        )
+        dependency = KnowledgeDependency.objects.create(
+            prerequisite=old_0001, node=node_0010,
+            kind=KnowledgeDependency.Kind.SUPPORTS, min_mastery=83,
         )
 
-    def test_stale_edge_is_removed(self):
+        report = load_markup("ege2027")
+
+        self.assertEqual(KnowledgeNode.objects.filter(code="SK-MA-0001").count(), 1)
+        self.assertEqual(KnowledgeNode.objects.filter(code="SK-MA-0022").count(), 1)
+        old_0001.refresh_from_db()
+        old_0022.refresh_from_db()
+        dependency.refresh_from_db()
+        self.assertEqual(old_0001.cluster.title, "Тригонометрия")
+        self.assertEqual(old_0001.title, next(
+            skill["title"] for skill in ege2027.SKILLS if skill["code"] == "SK-MA-0001"
+        ))
+        self.assertEqual(old_0022.title, next(
+            skill["title"] for skill in ege2027.SKILLS if skill["code"] == "SK-MA-0022"
+        ))
+        self.assertEqual(dependency.kind, KnowledgeDependency.Kind.SUPPORTS)
+        self.assertEqual(dependency.min_mastery, 83)
+        self.assertFalse(TopicCluster.objects.filter(pk=legacy.pk).exists())
+        self.assertIn(legacy.title, report.legacy_clusters_removed)
+
+    def test_edge_scope_and_stale_markup_edge(self):
+        cluster = TopicCluster.objects.create(title="Внешний раздел")
+        external = KnowledgeNode.objects.create(code="EXTERNAL", title="External", cluster=cluster)
         first = KnowledgeNode.objects.get(code="SK-MA-0001")
-        second = KnowledgeNode.objects.get(code="SK-MA-0003")
-        KnowledgeDependency.objects.create(
-            node=second, prerequisite=first, kind=KnowledgeDependency.Kind.SUPPORTS
+        outside = KnowledgeDependency.objects.create(
+            prerequisite=external, node=first, kind=KnowledgeDependency.Kind.RELATED,
+            min_mastery=91,
+        )
+        wanted = {(edge["prerequisite"], edge["node"]) for edge in ege2027.EDGES}
+        codes = [skill["code"] for skill in ege2027.SKILLS if skill["node_type"] == "atomic"]
+        stale_pair = next(
+            (left, right) for left in codes for right in codes
+            if left != right and (left, right) not in wanted
+        )
+        stale = KnowledgeDependency.objects.create(
+            prerequisite=KnowledgeNode.objects.get(code=stale_pair[0]),
+            node=KnowledgeNode.objects.get(code=stale_pair[1]),
+            kind=KnowledgeDependency.Kind.SUPPORTS,
         )
 
-        report = load_markup("ege13")
+        report = load_markup("ege2027")
 
         self.assertEqual(report.edges_removed, 1)
-        self.assertEqual(KnowledgeDependency.objects.count(), 60)
+        self.assertFalse(KnowledgeDependency.objects.filter(pk=stale.pk).exists())
+        outside.refresh_from_db()
+        self.assertEqual(outside.kind, KnowledgeDependency.Kind.RELATED)
+        self.assertEqual(outside.min_mastery, 91)
 
+    def test_edge_update_does_not_overwrite_min_mastery(self):
+        edge = ege2027.EDGES[0]
+        dependency = KnowledgeDependency.objects.get(
+            prerequisite__code=edge["prerequisite"], node__code=edge["node"]
+        )
+        dependency.kind = next(
+            kind for kind in KnowledgeDependency.Kind.values if kind != edge["kind"]
+        )
+        dependency.min_mastery = 42
+        dependency.save()
 
-class OrphanTests(TestCase):
-    def setUp(self):
-        load_markup("ege13")
-        self.cluster = KnowledgeNode.objects.get(code="SK-MA-0001").cluster
-        self.orphan = KnowledgeNode.objects.create(
-            code="SK-MA-9999", title="Навык из прошлой версии", cluster=self.cluster
+        report = load_markup("ege2027")
+
+        dependency.refresh_from_db()
+        self.assertEqual(report.edges_updated, 1)
+        self.assertEqual(dependency.kind, edge["kind"])
+        self.assertEqual(dependency.min_mastery, 42)
+
+    def test_soft_prerequisite_is_reconciled_to_prerequisite(self):
+        edge = next(edge for edge in ege2027.EDGES if edge["kind"] == "prerequisite")
+        dependency = KnowledgeDependency.objects.get(
+            prerequisite__code=edge["prerequisite"], node__code=edge["node"]
+        )
+        KnowledgeDependency.objects.filter(pk=dependency.pk).update(
+            kind=KnowledgeDependency.Kind.SOFT_PREREQUISITE
         )
 
-    def test_orphan_is_reported_but_kept(self):
-        report = load_markup("ege13")
+        load_markup("ege2027")
 
-        self.assertIn("SK-MA-9999", report.orphans)
-        self.assertTrue(KnowledgeNode.objects.filter(code="SK-MA-9999").exists())
+        dependency.refresh_from_db()
+        self.assertEqual(dependency.kind, KnowledgeDependency.Kind.PREREQUISITE)
 
-    def test_free_orphan_is_removed_on_request(self):
-        report = load_markup("ege13", prune=True)
+    def test_invalid_edge_kind_is_rejected(self):
+        original = ege2027.EDGES[0]["kind"]
+        ege2027.EDGES[0]["kind"] = "mystery"
+        try:
+            with self.assertRaisesRegex(ValueError, "Неизвестный вид связи"):
+                load_markup("ege2027")
+        finally:
+            ege2027.EDGES[0]["kind"] = original
 
-        self.assertIn("SK-MA-9999", report.removed)
-        self.assertFalse(KnowledgeNode.objects.filter(code="SK-MA-9999").exists())
+    def test_dry_run_rolls_back_all_writes(self):
+        KnowledgeNode.objects.filter(code="SK-MA-0001").update(title="Черновик")
+        before = (
+            TopicCluster.objects.count(), KnowledgeNode.objects.count(),
+            KnowledgeDependency.objects.count(),
+        )
+        report = load_markup("ege2027", dry_run=True, prune=True)
+        self.assertTrue(report.has_changes)
+        self.assertEqual(KnowledgeNode.objects.get(code="SK-MA-0001").title, "Черновик")
+        self.assertEqual(before, (
+            TopicCluster.objects.count(), KnowledgeNode.objects.count(),
+            KnowledgeDependency.objects.count(),
+        ))
 
-    def test_orphan_with_tasks_is_never_removed_silently(self):
-        make_assignment(self.orphan, answer="1")
+    def test_loaded_prerequisite_graph_is_acyclic(self):
+        edge = next(
+            edge for edge in ege2027.EDGES
+            if edge["kind"] == KnowledgeDependency.Kind.PREREQUISITE
+        )
+        self.assertTrue(would_create_cycle(
+            KnowledgeNode.objects.get(code=edge["prerequisite"]),
+            KnowledgeNode.objects.get(code=edge["node"]),
+        ))
 
-        report = load_markup("ege13", prune=True)
 
-        self.assertIn("SK-MA-9999", report.blocked_orphans)
-        self.assertTrue(KnowledgeNode.objects.filter(code="SK-MA-9999").exists())
-        self.assertTrue(AssignmentSkillTag.objects.filter(node=self.orphan).exists())
-
-    def test_orphan_with_student_history_is_never_removed_silently(self):
+class PruneTests(TestCase):
+    def setUp(self):
+        load_markup("ege2027")
+        cluster = TopicCluster.objects.get(title=ege2027.CLUSTERS[0]["title"])
+        self.free = KnowledgeNode.objects.create(code="STRAY-FREE", title="Free", cluster=cluster)
+        self.held = KnowledgeNode.objects.create(code="STRAY-HELD", title="Held", cluster=cluster)
         from .services import set_mastery
+        set_mastery(make_student("stray-student"), self.held, 50)
 
-        set_mastery(make_student("orphan-student"), self.orphan, 50)
+    def test_prune_deletes_free_and_keeps_student_history(self):
+        report = load_markup("ege2027", prune=True)
+        self.assertIn(self.free.code, report.removed)
+        self.assertFalse(KnowledgeNode.objects.filter(pk=self.free.pk).exists())
+        self.assertIn(self.held.code, report.blocked_orphans)
+        self.assertTrue(KnowledgeNode.objects.filter(pk=self.held.pk).exists())
 
-        report = load_markup("ege13", prune=True)
-
-        self.assertIn("SK-MA-9999", report.blocked_orphans)
-        self.assertTrue(KnowledgeNode.objects.filter(code="SK-MA-9999").exists())
+    def test_prune_keeps_assignment_references(self):
+        make_assignment(self.free, answer="1")
+        report = load_markup("ege2027", prune=True)
+        self.assertIn(self.free.code, report.blocked_orphans)
+        self.assertTrue(AssignmentSkillTag.objects.filter(node=self.free).exists())
 
 
 class CommandTests(TestCase):
-    def test_command_loads_and_reports(self):
+    def test_fresh_dry_run_reports_full_graph_and_writes_nothing(self):
         out = StringIO()
-
-        call_command("load_markup", stdout=out)
-
+        call_command("load_markup", "--set", "ege2027", "--dry-run", stdout=out)
         output = out.getvalue()
-        self.assertIn("WBS 2 v4.1", output)
-        self.assertIn("создано 66", output)
+        self.assertIn("Разметка «ege2027»", output)
+        self.assertIn("разделы: создано 13, обновлено 0", output)
+        self.assertIn("узлы: создано 275", output)
+        self.assertIn("связи: создано 307", output)
+        self.assertIn("Сухой прогон: ничего не изменено", output)
+        self.assertFalse(KnowledgeNode.objects.exists())
 
-    def test_dry_run_says_it_changed_nothing(self):
-        call_command("load_markup", stdout=StringIO())
+    def test_command_supports_aliases_and_loads_final_hours(self):
+        call_command("load_markup", "--set", "ege14", stdout=StringIO())
+        self.assertAlmostEqual(
+            KnowledgeNode.objects.get(code="SK-MA-0025").hours_estimate,
+            32.5 / 60, places=3,
+        )
         out = StringIO()
-
-        call_command("load_markup", "--dry-run", stdout=out)
-
-        self.assertIn("уже применена", out.getvalue())
+        call_command("load_markup", "--set", "ege13", stdout=out)
+        self.assertIn("Разметка «ege2027»", out.getvalue())
 
     def test_unknown_set_is_refused(self):
         with self.assertRaises(CommandError):
             call_command("load_markup", "--set", "ege42", stdout=StringIO())
-
-
-class LoadedGraphBehaviourTests(TestCase):
-    """Загруженный граф ведёт себя как граф, а не как список."""
-
-    def setUp(self):
-        load_markup("ege13")
-
-    def test_gates_keep_the_graph_acyclic_in_the_database(self):
-        first = KnowledgeNode.objects.get(code="SK-MA-0023")
-        second = KnowledgeNode.objects.get(code="SK-MA-0024")
-
-        # 0023 → 0024 уже есть: обратная обязательная связь замкнула бы граф.
-        self.assertTrue(would_create_cycle(first, second))
-
-    def test_supporting_edges_did_not_become_gates(self):
-        node = KnowledgeNode.objects.get(code="SK-MA-0010")
-
-        supporting = node.dependencies.filter(kind=KnowledgeDependency.Kind.SUPPORTS)
-
-        self.assertTrue(supporting.exists())
-
-    def test_folders_stay_out_of_the_learning_order(self):
-        from apps.planning.services import order_pending_nodes
-
-        student = make_student("markup-student")
-        ordered = {node.code for node in order_pending_nodes(student)}
-
-        self.assertNotIn("SK-MA-0014", ordered)
-        self.assertIn("SK-MA-0027", ordered)

@@ -6,12 +6,14 @@
 
     python manage.py load_markup --dry-run
     python manage.py load_markup
-    python manage.py load_markup --set ege13 --prune
+    python manage.py load_markup --set ege2027 --prune
+
+Старые имена ``ege13`` и ``ege14`` остаются синонимами ``ege2027``.
 """
 
 from django.core.management.base import BaseCommand, CommandError
 
-from apps.knowledge.markup import MARKUP_SETS
+from apps.knowledge.markup import MARKUP_ALIASES, MARKUP_SETS
 from apps.knowledge.markup_loader import load_markup
 
 
@@ -31,19 +33,20 @@ class Command(BaseCommand):
             "--prune", action="store_true",
             help="Удалить узлы, которых больше нет в книге (только свободные).",
         )
-
     def handle(self, *args, **options):
         names = [options["markup"]] if options["markup"] else list(MARKUP_SETS)
-        unknown = [name for name in names if name not in MARKUP_SETS]
+        known_names = set(MARKUP_SETS) | set(MARKUP_ALIASES)
+        unknown = [name for name in names if name not in known_names]
         if unknown:
             raise CommandError(
                 f"Неизвестная разметка: {', '.join(unknown)}. "
-                f"Доступны: {', '.join(MARKUP_SETS)}."
+                f"Доступны: {', '.join(MARKUP_SETS)}; "
+                f"синонимы: {', '.join(MARKUP_ALIASES)}."
             )
 
         for name in names:
             report = load_markup(
-                name, dry_run=options["dry_run"], prune=options["prune"]
+                name, dry_run=options["dry_run"], prune=options["prune"],
             )
             for line in report.lines():
                 self.stdout.write(line)

@@ -1,8 +1,8 @@
-"""Папки навыков и два вида связей.
+"""Папки навыков и четыре вида связей.
 
-Разметка методистов различает навык и папку над навыками, обязательную связь
-и поддерживающую. Тесты фиксируют разницу там, где она меняет поведение
-продукта: план, карта, прогноз и ворота открытия тем.
+Разметка методистов различает навык и папку над навыками, обязательную,
+желательную, поддерживающую и близкую связь. Тесты фиксируют разницу там,
+где она меняет поведение продукта: план, карта, прогноз и ворота открытия тем.
 """
 
 from django.core.exceptions import ValidationError
@@ -58,6 +58,32 @@ class EdgeKindTests(TestCase):
         self.target = make_node("target")
         self.gate = make_node("gate", cluster=self.target.cluster)
         self.helper = make_node("helper", cluster=self.target.cluster)
+        self.related = make_node("related", cluster=self.target.cluster)
+
+    def test_model_declares_all_kinds_and_field_fits_them(self):
+        field = KnowledgeDependency._meta.get_field("kind")
+
+        self.assertEqual(
+            list(field.choices),
+            [
+                ("prerequisite", "Обязательная"),
+                ("soft_prerequisite", "Желательная"),
+                ("supports", "Поддерживающая"),
+                ("related", "Близкая тема"),
+            ],
+        )
+        self.assertEqual(field.max_length, 24)
+
+    def test_only_prerequisite_is_a_gate(self):
+        for kind in KnowledgeDependency.Kind:
+            with self.subTest(kind=kind):
+                dependency = KnowledgeDependency(
+                    node=self.target, prerequisite=self.gate, kind=kind
+                )
+                self.assertEqual(
+                    dependency.is_gate,
+                    kind == KnowledgeDependency.Kind.PREREQUISITE,
+                )
 
     def test_supporting_edge_does_not_lock_the_topic(self):
         KnowledgeDependency.objects.create(
@@ -72,6 +98,31 @@ class EdgeKindTests(TestCase):
         self.assertEqual(state["unmet_conditions"], [])
         self.assertEqual(state["supporting"][0]["node_id"], self.helper.id)
 
+    def test_supporting_list_includes_soft_and_supports_but_not_related(self):
+        KnowledgeDependency.objects.create(
+            node=self.target,
+            prerequisite=self.gate,
+            kind=KnowledgeDependency.Kind.SOFT_PREREQUISITE,
+        )
+        KnowledgeDependency.objects.create(
+            node=self.target,
+            prerequisite=self.helper,
+            kind=KnowledgeDependency.Kind.SUPPORTS,
+        )
+        KnowledgeDependency.objects.create(
+            node=self.target,
+            prerequisite=self.related,
+            kind=KnowledgeDependency.Kind.RELATED,
+        )
+
+        state = node_states(self.student)[self.target.id]
+
+        self.assertEqual(state["state"], "available")
+        self.assertEqual(
+            {item["node_id"] for item in state["supporting"]},
+            {self.gate.id, self.helper.id},
+        )
+
     def test_required_edge_locks_the_topic(self):
         KnowledgeDependency.objects.create(
             node=self.target, prerequisite=self.gate, min_mastery=70
@@ -82,20 +133,48 @@ class EdgeKindTests(TestCase):
         self.assertEqual(state["state"], "locked")
         self.assertEqual(state["unmet_conditions"][0]["node_id"], self.gate.id)
 
-    def test_supporting_edges_may_point_both_ways(self):
+    def test_related_edges_may_point_both_ways(self):
         KnowledgeDependency.objects.create(
             node=self.target, prerequisite=self.helper,
-            kind=KnowledgeDependency.Kind.SUPPORTS,
+            kind=KnowledgeDependency.Kind.RELATED,
         )
 
         # «Одно помогает понять другое» в обе стороны — нормальное методическое
         # утверждение, и циклом оно не считается.
         KnowledgeDependency.objects.create(
             node=self.helper, prerequisite=self.target,
-            kind=KnowledgeDependency.Kind.SUPPORTS,
+            kind=KnowledgeDependency.Kind.RELATED,
         )
 
         self.assertEqual(KnowledgeDependency.objects.count(), 2)
+
+    def test_soft_prerequisite_edges_cannot_form_a_cycle(self):
+        KnowledgeDependency.objects.create(
+            node=self.target,
+            prerequisite=self.helper,
+            kind=KnowledgeDependency.Kind.SOFT_PREREQUISITE,
+        )
+
+        with self.assertRaises(ValidationError):
+            KnowledgeDependency.objects.create(
+                node=self.helper,
+                prerequisite=self.target,
+                kind=KnowledgeDependency.Kind.SOFT_PREREQUISITE,
+            )
+
+    def test_supporting_edges_cannot_form_a_cycle(self):
+        KnowledgeDependency.objects.create(
+            node=self.target,
+            prerequisite=self.helper,
+            kind=KnowledgeDependency.Kind.SUPPORTS,
+        )
+
+        with self.assertRaises(ValidationError):
+            KnowledgeDependency.objects.create(
+                node=self.helper,
+                prerequisite=self.target,
+                kind=KnowledgeDependency.Kind.SUPPORTS,
+            )
 
     def test_required_edges_still_cannot_form_a_cycle(self):
         KnowledgeDependency.objects.create(node=self.target, prerequisite=self.gate)
@@ -194,11 +273,10 @@ class FolderStaysOutOfLearningTests(TestCase):
         )
 
     def test_map_shows_the_folder_as_a_section_not_a_card(self):
-        context = knowledge_map_context(self.student)
-        cluster = context["clusters"][0]
+        topics = knowledge_map_context(self.student)["map"]["topics"]
 
-        self.assertEqual([group["id"] for group in cluster["groups"]], [self.group.id])
-        self.assertEqual([node["id"] for node in cluster["groups"][0]["nodes"]], [self.skill.id])
-        self.assertEqual(cluster["loose_nodes"], [])
-        # В графе рисуются навыки: у папки нет ни связей, ни практики.
-        self.assertNotIn(self.group.id, {node["id"] for node in context["graph"]["nodes"]})
+        self.assertNotIn(self.group.id, {topic["id"] for topic in topics})
+        self.assertEqual(
+            [topic["group"] for topic in topics if topic["id"] == self.skill.id],
+            [self.group.title],
+        )

@@ -42,6 +42,36 @@ class StudyPlanTests(TestCase):
         order = self._node_order(plan)
         self.assertLess(order.index(self.basic.id), order.index(self.advanced.id))
 
+    def test_soft_prerequisite_neither_blocks_target_nor_forces_source(self):
+        KnowledgeDependency.objects.filter(
+            node=self.advanced, prerequisite=self.basic
+        ).update(kind=KnowledgeDependency.Kind.SOFT_PREREQUISITE)
+        self.basic.hours_estimate = 4
+        self.basic.save(update_fields=["hours_estimate"])
+        self.advanced.weight = 10
+        self.advanced.hours_estimate = 4
+        self.advanced.save(update_fields=["weight", "hours_estimate"])
+        set_mastery(self.student, self.basic, 10)
+        set_mastery(self.student, self.advanced, 10)
+        self.student.weekly_hours = 4
+        self.student.exam_date = timezone.localdate() + timedelta(days=7)
+        self.student.save(update_fields=["weekly_hours", "exam_date"])
+
+        plan = build_study_plan(self.student)
+        planned_learning_nodes = set(
+            plan.items.filter(
+                item_type__in=(
+                    StudyPlanItem.ItemType.LESSON,
+                    StudyPlanItem.ItemType.PRACTICE,
+                )
+            ).values_list("node_id", flat=True)
+        )
+
+        # В одну неделю помещается одна тема. Более ценная целевая тема должна
+        # попасть в план сразу, а желательный предшественник — не навязываться.
+        self.assertIn(self.advanced.id, planned_learning_nodes)
+        self.assertNotIn(self.basic.id, planned_learning_nodes)
+
     def test_mastered_nodes_skipped(self):
         set_mastery(self.student, self.basic, 90)
         plan = build_study_plan(self.student)
@@ -69,6 +99,20 @@ class StudyPlanTests(TestCase):
         self.assertEqual(
             types, {StudyPlanItem.ItemType.LESSON, StudyPlanItem.ItemType.PRACTICE}
         )
+
+    def test_embedded_node_gets_no_plan_items_or_cost(self):
+        from apps.planning.services import _engine_params, _node_cost_hours
+
+        embedded = make_node(
+            "embedded", cluster=self.cluster, is_embedded=True, hours_estimate=0
+        )
+        set_mastery(self.student, embedded, 90)
+
+        plan = build_study_plan(self.student)
+
+        self.assertFalse(plan.items.filter(node=embedded).exists())
+        self.assertEqual(_node_cost_hours(embedded, 0, _engine_params()), 0)
+        self.assertGreater(_node_cost_hours(self.basic, 0, _engine_params()), 0)
 
     def test_rebuild_archives_previous_plan(self):
         first = build_study_plan(self.student)

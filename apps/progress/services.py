@@ -229,6 +229,7 @@ def _forecast_dtos(
             weight=float(node.weight),
             cluster_weight=float(node.cluster.exam_weight),
             hours=float(node.effective_hours),
+            is_embedded=node.is_embedded,
         )
         for node in nodes
     ]

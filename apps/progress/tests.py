@@ -363,27 +363,29 @@ class ExamProfileForecastTests(TestCase):
         self.assertEqual(scores, sorted(scores))
 
 
-class DemoProfileCoverageTests(TestCase):
-    """Демо-граф должен покрывать весь профиль экзамена.
+class MethodistProfileCoverageTests(TestCase):
+    """Покрытие отражает только реально размеченные методистом задания.
 
-    Дырка в разметке молча занижает прогноз, поэтому она ловится тестом, а не
-    глазами методиста.
+    Дыры не заполняются демо-узлами: они остаются видимыми методисту и честно
+    ограничивают прогноз.
     """
 
     @classmethod
     def setUpTestData(cls):
         call_command("seed_demo", verbosity=0)
 
-    def test_every_exam_task_is_mapped_to_a_node(self):
+    def test_unmapped_exam_tasks_are_reported(self):
         from apps.progress.services import profile_coverage
 
         coverage = profile_coverage()
 
-        self.assertEqual(coverage["unmapped_numbers"], [])
-        self.assertEqual(coverage["mapped"], coverage["tasks"])
-        self.assertEqual(coverage["unmapped_score"], 0)
+        self.assertEqual(
+            coverage["unmapped_numbers"], [6, 13, 15, 16, 17, 18, 19, 20]
+        )
+        self.assertLess(coverage["mapped"], coverage["tasks"])
+        self.assertGreater(coverage["unmapped_score"], 0)
 
-    def test_full_mastery_reaches_the_maximum_primary_score(self):
+    def test_full_mastery_does_not_invent_points_for_unmapped_tasks(self):
         from apps.knowledge.models import KnowledgeNode
         from apps.progress.services import max_primary_score
 
@@ -391,10 +393,9 @@ class DemoProfileCoverageTests(TestCase):
         for node in KnowledgeNode.objects.all():
             set_mastery(student, node, 100)
 
-        # 2PL никогда не даёт единицу: даже при mastery 100 сложные задания
-        # второй части остаются вероятностными. Важно, что все 19 номеров
-        # вносят вклад — потолок ~80% первичного балла, а не 60%.
-        self.assertGreater(expected_primary(student), 0.8 * max_primary_score())
+        score = expected_primary(student)
+        self.assertGreater(score, 0)
+        self.assertLess(score, 0.8 * max_primary_score())
 
 
 class CalibrationTests(TestCase):

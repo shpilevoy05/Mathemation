@@ -45,8 +45,11 @@ class AssignmentSkillTagInline(admin.TabularInline):
 
 @admin.register(KnowledgeNode)
 class KnowledgeNodeAdmin(admin.ModelAdmin):
-    list_display = ["code", "title", "cluster", "node_type", "parent", "weight", "exam_part"]
-    list_filter = ["node_type", "layer", "skill_class", "cluster"]
+    list_display = [
+        "code", "title", "cluster", "node_type", "parent", "is_embedded",
+        "weight", "exam_part",
+    ]
+    list_filter = ["node_type", "is_embedded", "layer", "skill_class", "cluster"]
     search_fields = ["code", "title"]
     autocomplete_fields = ["parent"]
     inlines = [
