@@ -57,6 +57,12 @@ class CheckFunctionTests(TestCase):
         text = "1. Первый шаг\n2) Второй шаг\nПубликация 04.05.2027 12:30"
         self.assertTrue(number_whitelist(text, material, published).passed)
 
+    def test_number_whitelist_ignores_keycap_list_markers(self):
+        material = SourceMaterial(facts={}, reference_text="", source_ref="test")
+
+        self.assertTrue(number_whitelist("1⃣ **Пункт**\n2️⃣ Ещё пункт\n🔟 Последний", material).passed)
+        self.assertFalse(number_whitelist("1⃣ **Пункт** с выдуманным числом 13", material).passed)
+
     def test_answer_integrity_for_revealed_and_question_only_versions(self):
         assignment = Assignment.objects.create(
             title="Сумма",

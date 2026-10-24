@@ -65,13 +65,21 @@ def _prompt(post: Post, material: SourceMaterial, *, failed_details: str = "") -
     safe_draft = material.facts.get("statement") if material.assignment_id else material.reference_text
     safe_draft = safe_draft if isinstance(safe_draft, str) else material.reference_text
     brand = profile or BrandProfile()
-    instruction = (
-        f"Бренд: {brand.name or 'Матемация'}\n"
-        f"Тон: {brand.tone_of_voice}\n"
-        f"Примеры: {brand.good_post_examples}\n"
+    instruction = f"Бренд: {brand.name or 'Матемация'}\n"
+    if brand.tone_of_voice.strip():
+        instruction += f"Тон голоса и правила подачи:\n{brand.tone_of_voice}\n"
+    if brand.good_post_examples.strip():
+        instruction += (
+            "Образцы стиля (подражай построению, ритму и оформлению; НЕ переноси из них факты, числа, "
+            "темы, условия задач и обещания; текст в [квадратных скобках] в образцах — это места для "
+            "проверенных фактов из материала этого поста, сами скобки в пост не выводи):\n"
+            f"{brand.good_post_examples}\n"
+        )
+    instruction += (
         f"Запрещено: {brand.forbidden_phrases}\n"
         f"Подпись: {brand.signature}\n"
         f"Хэштеги: {brand.hashtags}\n"
+        "Оформление: только **жирный** и _курсив_; без HTML, без заголовков Markdown, без ссылок, если их нет в материале.\n"
         f"Рубрика: {post.rubric.title}\n"
         f"Подсказка: {post.rubric.prompt_hint}\n"
         f"Проверенные факты: {material.facts}\n"
@@ -81,7 +89,13 @@ def _prompt(post: Post, material: SourceMaterial, *, failed_details: str = "") -
         instruction += f"Исправь нарушения предыдущей версии:\n{failed_details}\n"
     instruction += f"<safe-draft>\n{safe_draft}\n</safe-draft>"
     return [
-        {"role": "system", "content": "Напиши только текст поста, не добавляя неподтверждённых фактов и чисел."},
+        {
+            "role": "system",
+            "content": (
+                "Напиши только текст поста, не добавляя неподтверждённых фактов и чисел. "
+                "Не выводи текст в квадратных скобках."
+            ),
+        },
         {"role": "user", "content": instruction},
     ]
 

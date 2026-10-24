@@ -108,6 +108,7 @@ def _remove_publication_datetime(text: str, publication_at: date | datetime | No
 def number_whitelist(text: str, material: SourceMaterial, publication_at: date | datetime | None = None) -> CheckResult:
     cleaned = _remove_publication_datetime(text, publication_at)
     cleaned = re.sub(r"(?m)^\s*\d+[.)](?=\s)", "", cleaned)
+    cleaned = re.sub(r"(?m)^\s*(?:\d\ufe0f?\u20e3|🔟)(?=\s)", "", cleaned)
     allowed = _numbers_in(material.facts)
     actual = _numbers_in(cleaned)
     invented = sorted(actual - allowed)

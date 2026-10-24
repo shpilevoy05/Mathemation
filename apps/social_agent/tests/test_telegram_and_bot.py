@@ -11,6 +11,7 @@ from apps.social_agent import adapters
 from apps.social_agent.adapters import ChannelAdapter, PublishResult
 from apps.social_agent.adapters.telegram import TelegramAdapter, TelegramError, telegram_request
 from apps.social_agent.bot import process_updates, send_for_review
+from apps.social_agent.formatting import to_telegram_html
 from apps.social_agent.models import BrandProfile, BotState, Channel, Post, PostCheck, Rubric, RubricSlot
 from apps.social_agent.planner import plan_week
 from apps.social_agent.services import publish_scheduled_post
@@ -40,6 +41,18 @@ class TelegramAdapterTests(TestCase):
         self.assertEqual(sleeps, [3.0])
         self.assertEqual(calls[-1][1]["text"], "2 &lt; 3 &amp; всё хорошо")
         self.assertEqual(calls[-1][1]["parse_mode"], "HTML")
+
+    @override_settings(SOCIAL_AGENT_TELEGRAM_BOT_TOKEN="top-secret-token")
+    def test_publish_payload_renders_bold_and_italic(self):
+        calls = []
+
+        def transport(url, payload):
+            calls.append(payload)
+            return {"ok": True, "result": {"message_id": 18}}
+
+        TelegramAdapter(transport).publish(self.make_post("**Важно** и _спокойно_; a_n"))
+
+        self.assertEqual(calls[0]["text"], "<b>Важно</b> и <i>спокойно</i>; a_n")
 
     @override_settings(SOCIAL_AGENT_TELEGRAM_BOT_TOKEN="top-secret-token")
     def test_network_errors_have_limited_retries_and_do_not_expose_token(self):
@@ -157,6 +170,19 @@ class BotFlowTests(TestCase):
         self.post.rewrite_count = 1
         self.post.save(update_fields=["rewrite_count"])
         self.assertEqual(send_for_review(self.post, transport), 1)
+
+    @override_settings(SOCIAL_AGENT_REVIEW_CHAT_IDS=[10])
+    def test_review_preview_uses_publication_formatting(self):
+        self.post.text = "2 < 3: **важно** и _спокойно_"
+        self.post.save(update_fields=["text"])
+        transport, calls = self.transport_for([])
+
+        send_for_review(self.post, transport)
+
+        payload = calls[0][1]
+        self.assertIn(to_telegram_html(self.post.text), payload["text"])
+        self.assertIn("2 &lt; 3: <b>важно</b> и <i>спокойно</i>", payload["text"])
+        self.assertEqual(payload["parse_mode"], "HTML")
 
     @override_settings(
         SOCIAL_AGENT_REVIEWER_USER_IDS=[7],

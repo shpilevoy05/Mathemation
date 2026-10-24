@@ -7,7 +7,6 @@ on the manual ``Post.views`` and ``Post.reactions`` admin fields.
 
 from __future__ import annotations
 
-import html
 import json
 import time
 from collections.abc import Callable
@@ -17,6 +16,7 @@ from urllib.request import Request, urlopen
 from django.conf import settings
 
 from . import ChannelAdapter, PublishResult, register_adapter
+from ..formatting import to_telegram_html
 
 Transport = Callable[[str, dict], dict]
 
@@ -80,7 +80,7 @@ class TelegramAdapter(ChannelAdapter):
     def publish(self, post) -> PublishResult:
         payload = {
             "chat_id": post.channel.external_id,
-            "text": html.escape(post.text),
+            "text": to_telegram_html(post.text),
             "parse_mode": "HTML",
         }
         for attempt in range(self.max_retries + 1):

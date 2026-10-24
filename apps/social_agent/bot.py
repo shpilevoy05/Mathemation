@@ -8,6 +8,7 @@ import re
 from django.conf import settings
 
 from .adapters.telegram import Transport, telegram_request
+from .formatting import to_telegram_html
 from .models import BotState, Post
 from .services import rewrite_post, transition
 from .sources import material_for_post
@@ -28,7 +29,7 @@ def _review_text(post: Post) -> str:
     return (
         f"<b>{html.escape(post.rubric.title)}</b>\n"
         f"{html.escape(post.scheduled_for.strftime('%d.%m.%Y %H:%M'))}\n\n"
-        f"{html.escape(post.text)}\n\n{checks}"
+        f"{to_telegram_html(post.text)}\n\n{checks}"
     )
 
 
