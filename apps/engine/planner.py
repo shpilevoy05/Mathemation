@@ -3,7 +3,7 @@ from collections import deque
 from collections.abc import Sequence
 
 from .dto import EdgeDTO, EngineParams, NodeState, TaskWeight
-from .forecast import expected_primary
+from .forecast import expected_primary, probability_correct
 
 
 def topological_order(
@@ -66,6 +66,8 @@ def greedy_pending_nodes(
 
 
 def study_cost_hours(node: NodeState, params: EngineParams) -> float:
+    if node.is_embedded:
+        return 0.0
     base_hours = node.study_hours(params.hours_per_node)
     if base_hours <= 0:
         base_hours = 1.0
@@ -103,6 +105,103 @@ def greedy_plan(
 
     result: list[NodeState] = []
     remaining = set(pending_ids)
+    tasks_by_node: dict[int, list[tuple[int, float]]] = {
+        node_id: [] for node_id in by_id
+    }
+    task_masteries: list[float] = []
+    task_weight_sums: list[float] = []
+    for task_index, task in enumerate(task_weights):
+        if task.node_weights and len(task.node_weights) == len(task.node_ids):
+            node_weights = [max(float(weight), 0.0) for weight in task.node_weights]
+        else:
+            node_weights = [1.0] * len(task.node_ids)
+        weight_sum = sum(node_weights)
+        weighted_mastery = sum(
+            projected.get(node_id, 0.0) * weight
+            for node_id, weight in zip(task.node_ids, node_weights)
+        )
+        task_weight_sums.append(weight_sum)
+        task_masteries.append(weighted_mastery / weight_sum if weight_sum else 0.0)
+        coefficients: dict[int, float] = {}
+        for node_id, weight in zip(task.node_ids, node_weights):
+            if node_id in tasks_by_node:
+                coefficients[node_id] = coefficients.get(node_id, 0.0) + weight
+        for node_id, coefficient in coefficients.items():
+            tasks_by_node[node_id].append((task_index, coefficient))
+    task_probabilities = [
+        probability_correct(
+            mastery,
+            task.difficulty,
+            params,
+            task.discrimination,
+        )
+        for mastery, task in zip(task_masteries, task_weights)
+    ]
+    task_total_weight = sum(max(task.max_score, 0.0) for task in task_weights)
+    node_total_weight = sum(
+        max(state.weight * state.cluster_weight, 0.0) for state in node_states
+    )
+    baseline = expected_primary(node_states, task_weights, params)
+    attainable_probability = probability_correct(
+        params.attainable_mastery, 3.0, params
+    )
+    node_probabilities = {
+        node_id: probability_correct(mastery, 3.0, params)
+        for node_id, mastery in projected.items()
+    }
+    study_costs = {
+        node_id: study_cost_hours(node, params) for node_id, node in by_id.items()
+    }
+    raw_gain_cache: dict[int, float] = {}
+
+    def candidate_raw_gain(node_id: int) -> float:
+        cached = raw_gain_cache.get(node_id)
+        if cached is not None:
+            return cached
+        if projected[node_id] >= params.attainable_mastery:
+            return 0.0
+        if task_weights:
+            if not task_total_weight:
+                return 0.0
+            raw_gain = 0.0
+            mastery_delta = params.attainable_mastery - projected[node_id]
+            for task_index, coefficient in tasks_by_node[node_id]:
+                task = task_weights[task_index]
+                before_mastery = task_masteries[task_index]
+                weight_sum = task_weight_sums[task_index]
+                after_mastery = (
+                    before_mastery + mastery_delta * coefficient / weight_sum
+                    if weight_sum
+                    else 0.0
+                )
+                after = probability_correct(
+                    after_mastery,
+                    task.difficulty,
+                    params,
+                    task.discrimination,
+                )
+                raw_gain += (
+                    after - task_probabilities[task_index]
+                ) * max(task.max_score, 0.0)
+            if params.normalize_by_task_weights:
+                raw_gain = raw_gain / task_total_weight * params.max_primary_score
+        else:
+            node = by_id[node_id]
+            weight = max(node.weight * node.cluster_weight, 0.0)
+            raw_gain = (
+                attainable_probability - node_probabilities[node_id]
+            ) * weight
+            if not node_total_weight:
+                return 0.0
+            if params.normalize_by_task_weights:
+                raw_gain = raw_gain / node_total_weight * params.max_primary_score
+        raw_gain_cache[node_id] = raw_gain
+        return raw_gain
+
+    def candidate_gain(node_id: int) -> float:
+        raw_gain = candidate_raw_gain(node_id)
+        return min(max(baseline + raw_gain, 0.0), params.max_primary_score) - baseline
+
     while remaining:
         available = [
             node_id
@@ -114,48 +213,40 @@ def greedy_plan(
         ]
         if not available:
             break
-        current_states = [
-            NodeState(
-                node_id=node.node_id,
-                mastery=projected[node.node_id],
-                last_practiced_at=node.last_practiced_at,
-                weight=node.weight,
-                cluster_weight=node.cluster_weight,
-                hours=node.hours,
-            )
-            for node in node_states
-        ]
-        baseline = expected_primary(current_states, task_weights, params)
 
         def priority(node_id: int) -> tuple[float, float, int]:
-            candidate_states = [
-                NodeState(
-                    node_id=state.node_id,
-                    mastery=(
-                        max(state.mastery, params.attainable_mastery)
-                        if state.node_id == node_id
-                        else state.mastery
-                    ),
-                    last_practiced_at=state.last_practiced_at,
-                    weight=state.weight,
-                    cluster_weight=state.cluster_weight,
-                    hours=state.hours,
-                )
-                for state in current_states
-            ]
-            gain = expected_primary(candidate_states, task_weights, params) - baseline
+            gain = candidate_gain(node_id)
             node = by_id[node_id]
-            hours = study_cost_hours(node, params)
+            if study_costs[node_id] == 0:
+                return (float("-inf"), -(node.weight * node.cluster_weight), source_order[node_id])
             return (
-                -(gain / hours),
+                -(gain / study_costs[node_id]),
                 -(node.weight * node.cluster_weight),
                 source_order[node_id],
             )
 
         selected_id = min(available, key=priority)
+        selected_gain = candidate_gain(selected_id)
         result.append(by_id[selected_id])
         remaining.remove(selected_id)
-        projected[selected_id] = max(projected[selected_id], params.attainable_mastery)
+        previous_mastery = projected[selected_id]
+        projected[selected_id] = max(previous_mastery, params.attainable_mastery)
+        mastery_delta = projected[selected_id] - previous_mastery
+        if mastery_delta:
+            for task_index, coefficient in tasks_by_node[selected_id]:
+                weight_sum = task_weight_sums[task_index]
+                if weight_sum:
+                    task_masteries[task_index] += mastery_delta * coefficient / weight_sum
+                    task = task_weights[task_index]
+                    task_probabilities[task_index] = probability_correct(
+                        task_masteries[task_index],
+                        task.difficulty,
+                        params,
+                        task.discrimination,
+                    )
+                    for affected_id in task.node_ids:
+                        raw_gain_cache.pop(affected_id, None)
+        baseline += selected_gain
 
     # Cycles, missing prerequisites and unattainable thresholds remain defensive.
     result.extend(

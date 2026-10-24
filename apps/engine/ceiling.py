@@ -15,7 +15,8 @@ def simulate_ceiling(
 ) -> CeilingResult:
     """Simulate which pending nodes fit and return the resulting profile.
 
-    Каждый узел тратит свои часы (`NodeState.hours`, иначе `hours_per_node`):
+    Каждый обычный узел тратит свои часы (`NodeState.hours`, иначе
+    `hours_per_node`), а встроенный — 0 часов:
     тема второй части дороже короткой задачи первой, и потолок обязан это
     учитывать, иначе он обещает больше, чем ученик успеет. Возврат профиля
     оставляет перевод в баллы за пределами модуля.

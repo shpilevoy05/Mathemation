@@ -16,6 +16,9 @@ from __future__ import annotations
 
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.db.models.signals import post_delete, post_save
+
+from .request_cache import clear_active_profile_cache, get_active_profile
 
 
 class ExamProfile(models.Model):
@@ -68,8 +71,8 @@ class ExamProfile(models.Model):
 
     @classmethod
     def active(cls) -> "ExamProfile | None":
-        return (
-            cls.objects.filter(is_active=True)
+        return get_active_profile(
+            lambda: cls.objects.filter(is_active=True)
             .prefetch_related("tasks__skills")
             .first()
         )
@@ -118,3 +121,18 @@ class ExamTaskSkill(models.Model):
         constraints = [
             models.UniqueConstraint(fields=["task", "node"], name="uniq_task_node")
         ]
+
+
+for _model in (ExamProfile, ExamTask, ExamTaskSkill):
+    post_save.connect(
+        clear_active_profile_cache,
+        sender=_model,
+        dispatch_uid=f"exams.clear_active_profile_cache.save.{_model.__name__}",
+        weak=False,
+    )
+    post_delete.connect(
+        clear_active_profile_cache,
+        sender=_model,
+        dispatch_uid=f"exams.clear_active_profile_cache.delete.{_model.__name__}",
+        weak=False,
+    )

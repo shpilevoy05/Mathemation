@@ -125,6 +125,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "apps.exams.request_cache.ActiveExamProfileCacheMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     # Без этого middleware настройка X_FRAME_OPTIONS не действует.
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
@@ -163,7 +164,15 @@ TEMPLATES = [
 ]
 
 # PostgreSQL in production (set POSTGRES_DB), SQLite fallback for dev/tests.
-if os.environ.get("POSTGRES_DB"):
+# SQLITE_DB_PATH deliberately wins so migration checks never touch the dev DB.
+if os.environ.get("SQLITE_DB_PATH"):
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": Path(os.environ["SQLITE_DB_PATH"]),
+        }
+    }
+elif os.environ.get("POSTGRES_DB"):
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.postgresql",

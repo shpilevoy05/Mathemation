@@ -14,8 +14,13 @@ class NodeState:
     # второй части дороже короткой задачи первой, и планировщик обязан это
     # видеть, иначе «баллы за час» вырождаются в «баллы».
     hours: float = 0.0
+    # Встроенный навык участвует в mastery/воротах/прогнозе, но не требует
+    # отдельного учебного времени.
+    is_embedded: bool = False
 
     def study_hours(self, default_hours: float) -> float:
+        if self.is_embedded:
+            return 0.0
         return float(self.hours) if self.hours and self.hours > 0 else float(default_hours)
 
 

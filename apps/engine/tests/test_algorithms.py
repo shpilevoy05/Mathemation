@@ -1,5 +1,7 @@
 """Database-free tests for the pure learning engine."""
+from dataclasses import replace
 from datetime import datetime, timezone
+import random
 
 from django.test import SimpleTestCase
 
@@ -40,6 +42,92 @@ def node(node_id: int, mastery: float = 0, weight: float = 1) -> NodeState:
         weight=weight,
         cluster_weight=1,
     )
+
+
+def reference_greedy_plan(
+    node_states: list[NodeState],
+    edges: list[EdgeDTO],
+    task_weights: list[TaskWeight],
+    params: EngineParams,
+) -> list[NodeState]:
+    """Original planner, intentionally retaining its full candidate recomputes."""
+    by_id = {state.node_id: state for state in node_states}
+    required_prerequisites = {
+        edge.from_node_id
+        for edge in edges
+        if edge.from_node_id in by_id
+        and by_id[edge.from_node_id].mastery < edge.min_mastery
+    }
+    pending_ids = {
+        state.node_id
+        for state in node_states
+        if state.mastery < params.mastery_threshold
+        or state.node_id in required_prerequisites
+    }
+    source_order = {state.node_id: index for index, state in enumerate(node_states)}
+    projected = {state.node_id: state.mastery for state in node_states}
+    prerequisites = {node_id: [] for node_id in pending_ids}
+    for edge in edges:
+        if edge.to_node_id in prerequisites:
+            prerequisites[edge.to_node_id].append(edge)
+
+    result = []
+    remaining = set(pending_ids)
+    while remaining:
+        available = [
+            node_id
+            for node_id in remaining
+            if all(
+                projected.get(edge.from_node_id, 0.0) >= edge.min_mastery
+                for edge in prerequisites[node_id]
+            )
+        ]
+        if not available:
+            break
+        current_states = [
+            NodeState(
+                node_id=state.node_id,
+                mastery=projected[state.node_id],
+                last_practiced_at=state.last_practiced_at,
+                weight=state.weight,
+                cluster_weight=state.cluster_weight,
+                hours=state.hours,
+            )
+            for state in node_states
+        ]
+        baseline = expected_primary(current_states, task_weights, params)
+
+        def priority(node_id: int) -> tuple[float, float, int]:
+            candidate_states = [
+                NodeState(
+                    node_id=state.node_id,
+                    mastery=(
+                        max(state.mastery, params.attainable_mastery)
+                        if state.node_id == node_id
+                        else state.mastery
+                    ),
+                    last_practiced_at=state.last_practiced_at,
+                    weight=state.weight,
+                    cluster_weight=state.cluster_weight,
+                    hours=state.hours,
+                )
+                for state in current_states
+            ]
+            gain = expected_primary(candidate_states, task_weights, params) - baseline
+            state = by_id[node_id]
+            return (
+                -(gain / study_cost_hours(state, params)),
+                -(state.weight * state.cluster_weight),
+                source_order[node_id],
+            )
+
+        selected_id = min(available, key=priority)
+        result.append(by_id[selected_id])
+        remaining.remove(selected_id)
+        projected[selected_id] = max(projected[selected_id], params.attainable_mastery)
+
+    result.extend(state for state in node_states if state.node_id in remaining)
+    return result
 
 
 class MasteryEngineTests(SimpleTestCase):
@@ -145,6 +233,63 @@ class CeilingEngineTests(SimpleTestCase):
 
 
 class PlannerEngineTests(SimpleTestCase):
+    def test_incremental_planner_matches_original_algorithm_on_random_cases(self):
+        rng = random.Random(20271011)
+        practiced_at = datetime(2026, 1, 1, tzinfo=timezone.utc)
+
+        for case_number in range(200):
+            node_count = rng.randint(5, 40)
+            states = [
+                NodeState(
+                    node_id=node_id,
+                    mastery=rng.uniform(0, 100),
+                    last_practiced_at=practiced_at,
+                    weight=rng.uniform(0, 5),
+                    cluster_weight=rng.uniform(0, 3),
+                    hours=rng.choice((0.0, rng.uniform(0.25, 8))),
+                )
+                for node_id in range(1, node_count + 1)
+            ]
+            edges = [
+                EdgeDTO(from_id, to_id, rng.uniform(30, 95))
+                for from_id in range(1, node_count)
+                for to_id in range(from_id + 1, node_count + 1)
+                if rng.random() < 0.06
+            ]
+            tasks = []
+            if case_number % 10:
+                for assignment_id in range(rng.randint(1, 25)):
+                    task_node_ids = tuple(
+                        rng.sample(
+                            range(1, node_count + 1),
+                            rng.randint(1, min(node_count, 8)),
+                        )
+                    )
+                    task_node_weights = (
+                        tuple(rng.uniform(-0.5, 3) for _ in task_node_ids)
+                        if rng.random() < 0.7
+                        else ()
+                    )
+                    tasks.append(
+                        TaskWeight(
+                            assignment_id=assignment_id,
+                            node_ids=task_node_ids,
+                            node_weights=task_node_weights,
+                            max_score=rng.uniform(0, 5),
+                            difficulty=rng.uniform(1, 5),
+                            discrimination=rng.uniform(0.4, 2),
+                        )
+                    )
+            params = replace(
+                PARAMS,
+                normalize_by_task_weights=bool(case_number % 2),
+            )
+
+            with self.subTest(case=case_number, tasks=len(tasks)):
+                expected = reference_greedy_plan(states, edges, tasks, params)
+                actual = greedy_plan(states, edges, tasks, params)
+                self.assertEqual(actual, expected)
+
     def test_higher_score_gain_is_planned_first_and_order_is_stable(self):
         states = [node(1), node(2), node(3)]
         tasks = [
