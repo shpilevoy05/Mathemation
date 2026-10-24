@@ -171,7 +171,7 @@ def parent_dashboard(request):
 
 @login_required
 def expert_queue(request):
-    allowed = is_expert(request.user)
+    allowed = is_expert(request.user) or is_methodist(request.user)
     if is_smm(request.user) and not allowed:
         raise PermissionDenied
     context = {"allowed": allowed}
@@ -182,12 +182,12 @@ def expert_queue(request):
 
 @login_required
 def expert_review(request, review_id):
-    allowed = is_expert(request.user)
+    allowed = is_expert(request.user) or is_methodist(request.user)
     if is_smm(request.user) and not allowed:
         raise PermissionDenied
     context = {"allowed": allowed}
     if allowed:
-        context.update(services.expert_review_context(review_id))
+        context.update(services.expert_review_context(request.user, review_id))
     return render(request, "expert/review.html", context)
 
 

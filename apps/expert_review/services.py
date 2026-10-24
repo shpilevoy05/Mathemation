@@ -8,6 +8,28 @@ from apps.practice.services import register_mistake, submit_attempt
 
 from .evidence import apply_score_ratio, apply_step_marks
 from .models import ExpertReviewRequest, SolutionStepMark
+from .permissions import can_finish_review
+
+
+class FinishReviewConflict(ValidationError):
+    """Вердикт не применён из-за актуального состояния под блокировкой."""
+
+    detail = "Не удалось завершить проверку."
+
+    def __init__(self):
+        super().__init__(self.detail)
+
+
+class ReviewAlreadyFinishedByAnother(FinishReviewConflict):
+    detail = "Эту работу уже проверил другой эксперт."
+
+
+class ReviewAssignedToAnother(FinishReviewConflict):
+    detail = "Работа назначена другому эксперту."
+
+
+class ReviewNotReady(ValidationError):
+    """Работа ещё не отправлена на проверку."""
 
 
 def delete_student_solution_files(student) -> int:
@@ -68,10 +90,16 @@ def finish_review(request: ExpertReviewRequest, reviewer, score_by_criteria: dic
         request.mock_result = MockExamResult.objects.select_for_update().get(
             pk=request.mock_result_id
         )
-    # A retry from the browser or expert workstation must not apply mastery,
-    # backlog changes, mock calibration, or events for a second time.
     if request.reviewed_at is not None:
-        return request
+        # A retry from the same browser or expert workstation must not apply
+        # mastery, backlog changes, mock calibration, or events for a second time.
+        if request.reviewer_id == reviewer.pk:
+            return request
+        raise ReviewAlreadyFinishedByAnother()
+    if request.status != ExpertReviewRequest.Status.SUBMITTED:
+        raise ReviewNotReady("Работа не готова к проверке.")
+    if not can_finish_review(reviewer, request):
+        raise ReviewAssignedToAnother()
     request.reviewer = reviewer
     request.score_by_criteria = score_by_criteria
     request.total_score = sum(score_by_criteria.values())

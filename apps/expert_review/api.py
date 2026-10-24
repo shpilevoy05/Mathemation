@@ -18,18 +18,23 @@ from apps.billing.gate import HasFeature
 from apps.content.models import Assignment, SolutionStep
 from apps.knowledge.models import KnowledgeNode
 from apps.practice.models import MistakeBacklogItem
-from apps.web.permissions import is_expert
+from apps.web.permissions import is_expert, is_methodist
 
 from .evidence import canonical_path, missing_required_steps
 from .models import ExpertReviewRequest, SolutionStepMark
 from .permissions import can_view_solution
-from .services import finish_review, submit_solution
+from .services import (
+    FinishReviewConflict,
+    ReviewNotReady,
+    finish_review,
+    submit_solution,
+)
 from .validators import validate_solution_upload
 
 
 class IsExpert(permissions.BasePermission):
     def has_permission(self, request, view):
-        return is_expert(request.user)
+        return is_expert(request.user) or is_methodist(request.user)
 
 
 class StepMarkSerializer(serializers.Serializer):
@@ -225,19 +230,18 @@ class ExpertReviewFinishView(views.APIView):
 
     def post(self, request, review_id):
         review = get_object_or_404(ExpertReviewRequest, pk=review_id)
-        if review.status in {
-            ExpertReviewRequest.Status.REVIEWED,
-            ExpertReviewRequest.Status.NEEDS_RESUBMISSION,
-        }:
-            return Response(
-                {"detail": "Проверка уже завершена."},
-                status=status.HTTP_409_CONFLICT,
-            )
-        if review.status != ExpertReviewRequest.Status.SUBMITTED:
-            return Response(status=status.HTTP_404_NOT_FOUND)
         serializer = FinishExpertReviewSerializer(
             data=request.data, context={"review": review}
         )
         serializer.is_valid(raise_exception=True)
-        review = finish_review(review, reviewer=request.user, **serializer.validated_data)
+        try:
+            review = finish_review(
+                review, reviewer=request.user, **serializer.validated_data
+            )
+        except FinishReviewConflict as exc:
+            return Response(
+                {"detail": exc.detail}, status=status.HTTP_409_CONFLICT
+            )
+        except ReviewNotReady:
+            return Response(status=status.HTTP_404_NOT_FOUND)
         return Response(_payload(review))

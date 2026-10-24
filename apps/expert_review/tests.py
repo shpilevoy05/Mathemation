@@ -143,6 +143,12 @@ class FinishExpertReviewApiTests(TestCase):
         self.expert = get_user_model().objects.create_user(
             username="api-expert", role="expert"
         )
+        self.other_expert = get_user_model().objects.create_user(
+            username="api-expert-other", role="expert"
+        )
+        self.methodist = get_user_model().objects.create_user(
+            username="api-methodist", role="methodist"
+        )
         self.url = f"/api/expert-reviews/{self.review.id}/finish/"
         self.payload = {
             "score_by_criteria": {"К1": 1, "К2": 0},
@@ -184,15 +190,100 @@ class FinishExpertReviewApiTests(TestCase):
         response = self.client.post(self.url, self.payload, content_type="application/json")
         self.assertEqual(response.status_code, 403)
 
-    def test_repeated_finish_returns_conflict(self):
+    def test_same_expert_retry_is_idempotent(self):
         self.client.force_login(self.expert)
         self.assertEqual(
             self.client.post(self.url, self.payload, content_type="application/json").status_code,
             200,
         )
+        event_count = Event.objects.filter(
+            event_type=Event.Type.EXPERT_REVIEW_COMPLETED,
+            student=self.student,
+        ).count()
+        retry_payload = {**self.payload, "score_by_criteria": {"К1": 0, "К2": 0}}
+
+        response = self.client.post(
+            self.url, retry_payload, content_type="application/json"
+        )
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.review.refresh_from_db()
+        self.assertEqual(self.review.score_by_criteria, {"К1": 1, "К2": 0})
         self.assertEqual(
-            self.client.post(self.url, self.payload, content_type="application/json").status_code,
-            409,
+            Event.objects.filter(
+                event_type=Event.Type.EXPERT_REVIEW_COMPLETED,
+                student=self.student,
+            ).count(),
+            event_count,
+        )
+
+    def test_assigned_other_expert_gets_conflict_without_side_effects(self):
+        self.review.reviewer = self.expert
+        self.review.save(update_fields=["reviewer"])
+        self.client.force_login(self.other_expert)
+
+        response = self.client.post(
+            self.url, self.payload, content_type="application/json"
+        )
+
+        self.assertEqual(response.status_code, 409, response.content)
+        self.assertEqual(response.json()["detail"], "Работа назначена другому эксперту.")
+        self.review.refresh_from_db()
+        self.assertEqual(self.review.status, ExpertReviewRequest.Status.SUBMITTED)
+        self.assertEqual(self.review.score_by_criteria, {})
+        self.assertFalse(
+            SkillMastery.objects.filter(student=self.student, node=self.node).exists()
+        )
+        self.assertFalse(
+            Event.objects.filter(
+                event_type=Event.Type.EXPERT_REVIEW_COMPLETED,
+                student=self.student,
+            ).exists()
+        )
+
+    def test_methodist_can_finish_review_assigned_to_an_expert(self):
+        self.review.reviewer = self.expert
+        self.review.save(update_fields=["reviewer"])
+        self.client.force_login(self.methodist)
+
+        response = self.client.post(
+            self.url, self.payload, content_type="application/json"
+        )
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.review.refresh_from_db()
+        self.assertEqual(self.review.reviewer, self.methodist)
+
+    def test_reviewed_by_first_expert_is_conflict_for_second_expert(self):
+        self.client.force_login(self.expert)
+        self.assertEqual(
+            self.client.post(
+                self.url, self.payload, content_type="application/json"
+            ).status_code,
+            200,
+        )
+        event_count = Event.objects.filter(
+            event_type=Event.Type.EXPERT_REVIEW_COMPLETED,
+            student=self.student,
+        ).count()
+        self.client.force_login(self.other_expert)
+
+        response = self.client.post(
+            self.url, self.payload, content_type="application/json"
+        )
+
+        self.assertEqual(response.status_code, 409, response.content)
+        self.assertEqual(
+            response.json()["detail"], "Эту работу уже проверил другой эксперт."
+        )
+        self.review.refresh_from_db()
+        self.assertEqual(self.review.reviewer, self.expert)
+        self.assertEqual(
+            Event.objects.filter(
+                event_type=Event.Type.EXPERT_REVIEW_COMPLETED,
+                student=self.student,
+            ).count(),
+            event_count,
         )
 
     def test_score_above_one_is_invalid(self):

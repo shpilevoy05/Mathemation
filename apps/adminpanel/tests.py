@@ -55,6 +55,19 @@ class PanelAccessTests(TestCase):
         self.client.force_login(make_admin("page-admin"))
         self.assertEqual(self.client.get("/panel/").status_code, 200)
 
+    def test_panel_escapes_api_data_before_inserting_html(self):
+        self.client.force_login(make_admin("xss-page-admin"))
+
+        source = self.client.get("/panel/").content.decode("utf-8")
+
+        self.assertIn("function escapeHtml(value)", source)
+        self.assertIn("escapeHtml(JSON.stringify(value))", source)
+        self.assertIn("return escapeHtml(value)", source)
+        self.assertIn("`<th>${escapeHtml(c)}</th>`", source)
+        self.assertIn("`<td>${cell(row[c])}</td>`", source)
+        self.assertNotIn("`<td>${String(row[c])}</td>`", source)
+        self.assertNotIn("label.innerHTML", source)
+
 
 class PanelPricingTests(TestCase):
     """Прайс настраивается из панели: способы оплаты, скидки и акции."""
