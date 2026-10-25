@@ -48,7 +48,7 @@
             {% for entry in day.entries %}
               <div class="calendar-entry entry-{{ entry.kind }} {% if entry.is_done %}is-done{% endif %}"
                    {% if entry.movable %}data-plan-item="{{ entry.plan_item_id|unlocalize }}" draggable="true"{% endif %}
-                   title="{{ entry.kind_label }}: {{ entry.title }}">
+                   title="{{ entry.kind_label }}: {{ entry.title }}{% if entry.carried_from %} (перенесено с {{ entry.carried_from|date:'d.m' }}){% endif %}">
                 {% if entry.url %}<a href="{{ entry.url }}">{{ entry.title }}</a>{% else %}<span>{{ entry.title }}</span>{% endif %}
               </div>
             {% endfor %}

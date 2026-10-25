@@ -9,6 +9,7 @@ from django.core.cache import cache
 from django.db.models import Sum
 from django.utils import timezone
 
+from apps.grammar import ru_plural
 from apps.engine.ceiling import simulate_ceiling
 from apps.engine.dto import EdgeDTO, EngineParams, NodeState, TaskWeight
 from apps.engine.forecast import expected_primary as engine_expected_primary
@@ -39,19 +40,6 @@ TRAJECTORY_REASON_LABELS = {
     "decay": "тема подзабылась",
     "manual": "ручная корректировка",
 }
-
-
-def ru_plural(number: int, one: str, few: str, many: str) -> str:
-    """Choose a Russian noun form for an integer."""
-    value = abs(int(number)) % 100
-    if 11 <= value <= 14:
-        return many
-    tail = value % 10
-    if tail == 1:
-        return one
-    if 2 <= tail <= 4:
-        return few
-    return many
 
 
 def transition_explanation(transition) -> list[str]:

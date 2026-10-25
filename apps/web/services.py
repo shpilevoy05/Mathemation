@@ -24,7 +24,7 @@ from apps.gamification.services import (
 from apps.knowledge.models import KnowledgeDependency, KnowledgeNode, TopicCluster
 from apps.knowledge.services import apply_decay, node_states
 from apps.mocks.models import MockExam, MockExamResult
-from apps.planning.models import StudyPlanItem, TrajectoryTransition
+from apps.planning.models import PlanChangeLog, StudyPlanItem, TrajectoryTransition
 from apps.planning.services import get_active_plan, items_for_period, plan_phase
 from apps.practice.models import Attempt, MistakeBacklogItem
 from apps.practice.services import due_reviews, practice_queue
@@ -271,6 +271,11 @@ def _prepare_plan_items(items):
         item.ui_status_label = PLAN_STATUS_LABELS[item.status]
         item.ui_title = item.node.title if item.node_id else POINT_TITLES.get(item.item_type, item.ui_type_label)
         item.ui_url = _plan_item_url(item)
+        item.is_overdue = bool(
+            item.due_date
+            and item.status != StudyPlanItem.Status.DONE
+            and item.due_date < timezone.localdate()
+        )
     return prepared
 
 
@@ -353,7 +358,9 @@ def dashboard_context(student, *, read_only=False):
         "has_plan": plan is not None,
         "trajectory": trajectory,
         "major_changes": (
-            plan.change_logs.filter(is_major=True, acknowledged=False) if plan else []
+            plan.change_logs.filter(acknowledged=False).filter(
+                Q(is_major=True) | Q(reason=PlanChangeLog.Reason.CARRY_OVER)
+            ) if plan else []
         ),
         "trajectory_transitions": transitions,
         "forecast": forecast,
@@ -866,8 +873,8 @@ MONTH_LABELS = [
 ]
 
 
-def plan_due_dates(student) -> dict[tuple[int, str], object]:
-    """Сроки пунктов плана: (узел, тип пункта) → дата."""
+def plan_due_dates(student) -> dict[tuple[int, str], dict]:
+    """Даты и история переносов: (узел, тип пункта) → данные пункта."""
     from apps.planning.models import StudyPlanItem
     from apps.planning.services import get_active_plan
 
@@ -875,7 +882,10 @@ def plan_due_dates(student) -> dict[tuple[int, str], object]:
     if plan is None:
         return {}
     return {
-        (item.node_id, item.item_type): item.due_date
+        (item.node_id, item.item_type): {
+            "due_date": item.due_date,
+            "carried_from": item.carried_from,
+        }
         for item in plan.items.all()
     }
 
@@ -903,7 +913,7 @@ def track_context(student):
             for lesson in node.lessons.all():
                 point = _track_point(
                     "lesson", lesson.title, state_data, position, node.id,
-                    task_progress, due_dates.get((node.id, "lesson")),
+                    task_progress, **due_dates.get((node.id, "lesson"), {}),
                 )
                 # Текущей не может быть уже пройденная точка: иначе «продолжить»
                 # ведёт туда, где всё решено.
@@ -916,7 +926,7 @@ def track_context(student):
                 position += 1
             point = _track_point(
                 "practice", f"Практика: {node.title}", state_data, position, node.id,
-                task_progress, due_dates.get((node.id, "practice")),
+                task_progress, **due_dates.get((node.id, "practice"), {}),
             )
             if not current_assigned and state_data["state"] in {
                 "available", "in_progress", "decayed"
@@ -1234,7 +1244,7 @@ def node_task_progress(student) -> dict[int, dict]:
 
 
 def _track_point(point_type, title, state_data, position, node_id=None,
-                 task_progress=None, due_date=None):
+                 task_progress=None, due_date=None, carried_from=None):
     state = state_data["state"]
     mastery_percent = max(0, min(100, round(float(state_data.get("mastery", 0)))))
     progress = (task_progress or {}).get(node_id, {"solved": 0, "total": 0, "percent": 0})
@@ -1294,6 +1304,7 @@ def _track_point(point_type, title, state_data, position, node_id=None,
         # Дата из плана: дорожка отвечает «что дальше», расписание — «когда»,
         # и одно без другого заставляет ученика держать план в голове.
         "due_date": due_date,
+        "carried_from": carried_from,
         "is_overdue": bool(
             due_date and not is_done and due_date < timezone.localdate()
         ),

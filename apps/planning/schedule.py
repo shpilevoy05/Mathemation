@@ -43,6 +43,7 @@ class Entry:
     url: str = ""
     is_done: bool = False
     plan_item_id: int | None = None
+    carried_from: date | None = None
 
     def as_dict(self) -> dict:
         return {
@@ -52,6 +53,7 @@ class Entry:
             "url": self.url,
             "is_done": self.is_done,
             "plan_item_id": self.plan_item_id,
+            "carried_from": self.carried_from,
             "movable": self.plan_item_id is not None and not self.is_done,
         }
 
@@ -118,6 +120,7 @@ def _plan_entries(student, first: date, last: date) -> dict[date, list[Entry]]:
                 url=url,
                 is_done=item.status == StudyPlanItem.Status.DONE,
                 plan_item_id=item.id,
+                carried_from=item.carried_from,
             )
         )
     return entries

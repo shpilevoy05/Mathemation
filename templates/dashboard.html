@@ -184,7 +184,7 @@
               {% else %}
                 <button class="plan-check" type="button" aria-label="Отметить выполненным" data-complete-plan="/api/plan/items/{{ item.id }}/complete/"><svg aria-hidden="true"><use href="#i-check"></use></svg></button>
               {% endif %}
-              <div><a class="today-link" href="{{ item.ui_url }}"><strong>{{ item.ui_title }}</strong></a><small>{{ item.ui_type_label }} · {{ item.ui_status_label }}</small></div>
+              <div><a class="today-link" href="{{ item.ui_url }}"><strong>{{ item.ui_title }}</strong></a><small>{{ item.ui_type_label }} · {{ item.ui_status_label }}{% if item.carried_from and item.status != 'done' %} · перенесено с {{ item.carried_from|date:"d.m" }}{% endif %}</small></div>
               {% if item.status == 'done' %}<span class="chip success-soft">готово</span>{% else %}<span class="item-type-chip">{{ item.ui_type_label }}</span>{% endif %}
             </li>
           {% endfor %}

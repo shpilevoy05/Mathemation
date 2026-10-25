@@ -614,14 +614,16 @@ PLAN_CHANGE_LOG_DEDUP_HOURS = 24
 # Periodic jobs (celery -A config worker -B).
 from celery.schedules import crontab  # noqa: E402
 
+CELERY_TIMEZONE = TIME_ZONE
+
 CELERY_BEAT_SCHEDULE = {
     "refresh-showcase-daily": {
         "task": "apps.showcase.tasks.refresh_showcase_daily",
-        "schedule": crontab(hour=3, minute=40),
+        "schedule": crontab(hour=6, minute=40),
     },
     "social-agent-plan-week": {
         "task": "apps.social_agent.tasks.plan_week_task",
-        "schedule": crontab(day_of_week="sun", hour=20, minute=0),
+        "schedule": crontab(day_of_week="sun", hour=23, minute=0),
     },
     "social-agent-publish-due": {
         "task": "apps.social_agent.tasks.publish_due_posts",
@@ -633,29 +635,29 @@ CELERY_BEAT_SCHEDULE = {
     },
     "generate-weekly-quests": {
         "task": "apps.gamification.tasks.generate_weekly_quests_all",
-        "schedule": crontab(day_of_week="mon", hour=5, minute=0),
+        "schedule": crontab(day_of_week="mon", hour=8, minute=0),
     },
     "apply-decay-daily": {
         "task": "apps.knowledge.tasks.apply_decay_all",
-        "schedule": crontab(hour=3, minute=0),
+        "schedule": crontab(hour=6, minute=0),
     },
     "mark-missed-reviews-daily": {
         "task": "apps.practice.tasks.mark_missed_reviews",
-        "schedule": crontab(hour=3, minute=30),
+        "schedule": crontab(hour=6, minute=30),
     },
     "detect-inactivity-daily": {
         "task": "apps.progress.tasks.detect_inactivity",
-        "schedule": crontab(hour=4, minute=0),
+        "schedule": crontab(hour=7, minute=0),
     },
     # После забывания и просрочек — переоценка очереди: за ночь мог измениться
     # и порядок тем, и то, что вообще осталось в плане.
     "refresh-plans-daily": {
         "task": "apps.planning.tasks.refresh_plans",
-        "schedule": crontab(hour=4, minute=30),
+        "schedule": crontab(hour=0, minute=10),
     },
     "expire-subscriptions-daily": {
         "task": "apps.billing.tasks.expire_subscriptions_task",
-        "schedule": crontab(hour=2, minute=0),
+        "schedule": crontab(hour=5, minute=0),
     },
     # Партии, которые никто не открыл, снимает уборка: обращаться к ним
     # некому, а в списке «идут сейчас» они висеть не должны.
@@ -667,11 +669,11 @@ CELERY_BEAT_SCHEDULE = {
     # быть подведены до того, как кто-то откроет экран.
     "rotate-leagues-daily": {
         "task": "apps.gamification.tasks.rotate_leagues",
-        "schedule": crontab(hour=0, minute=10),
+        "schedule": crontab(hour=3, minute=10),
     },
     "weekly-parent-reports": {
         "task": "apps.progress.tasks.generate_weekly_parent_reports",
-        "schedule": crontab(day_of_week="mon", hour=8, minute=0),
+        "schedule": crontab(day_of_week="mon", hour=11, minute=0),
     },
 }
 

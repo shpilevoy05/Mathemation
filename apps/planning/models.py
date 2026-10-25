@@ -69,6 +69,9 @@ class StudyPlanItem(models.Model):
     due_date = models.DateField(null=True, blank=True)
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.PENDING)
     origin = models.CharField(max_length=16, choices=Origin.choices, default=Origin.PLAN)
+    # Первая дата, с которой пункт пришлось перенести после пропуска. Поле
+    # остаётся историей и после выполнения пункта.
+    carried_from = models.DateField(null=True, blank=True)
     # Когда пункт закрыли на самом деле. Отчёт родителя считает недели по этому
     # полю: пункт с прошлой недели, закрытый сегодня, — работа этой недели.
     completed_at = models.DateTimeField(null=True, blank=True)
@@ -97,6 +100,7 @@ class PlanChangeLog(models.Model):
         FREQUENT_MISTAKES = "frequent_mistakes"
         DECAY = "decay"  # тема подзабылась и вернулась в план
         MANUAL = "manual"
+        CARRY_OVER = "carry_over"
 
     plan = models.ForeignKey(StudyPlan, on_delete=models.CASCADE, related_name="change_logs")
     # Узел, из-за которого изменился план: по нему же гасится повторный шум.

@@ -9,6 +9,7 @@ from django.utils import timezone
 from apps.engine.dto import EdgeDTO, EngineParams, NodeState
 from apps.engine.planner import greedy_plan, study_cost_hours, topological_order
 from apps.exams.services import max_primary_score, task_weights_for_nodes
+from apps.grammar import ru_plural
 from apps.knowledge.models import KnowledgeDependency, KnowledgeNode, SkillMastery
 from apps.knowledge.services import mastery_map
 
@@ -235,6 +236,7 @@ def _copy_carried_items(items: list[StudyPlanItem], plan: StudyPlan) -> set[tupl
             due_date=item.due_date,
             status=item.status,
             origin=item.origin,
+            carried_from=item.carried_from,
             completed_at=item.completed_at,
         )
         if item.node_id:
@@ -248,6 +250,62 @@ def _weekly_hours(student, trajectory) -> int:
 
 def _node_cost_hours(node, mastery: float, params: EngineParams) -> float:
     return study_cost_hours(_node_dto(node, mastery), params)
+
+
+def _calendar_week_start(value: date) -> date:
+    from .schedule import WEEK_START
+
+    return value - timedelta(days=(value.weekday() - WEEK_START) % 7)
+
+
+def _week_index(value: date, schedule_start: date) -> int:
+    """Calendar-week index relative to the window containing schedule_start."""
+    return max(0, (value - _calendar_week_start(schedule_start)).days // 7)
+
+
+def _week_days(
+    schedule_start: date, week: int, exam_date: date | None = None
+) -> list[date]:
+    """Available dates in a Monday-Sunday planning window."""
+    start = _calendar_week_start(schedule_start) + timedelta(days=7 * week)
+    if week == 0:
+        start = max(start, schedule_start)
+    end = _calendar_week_start(schedule_start) + timedelta(days=7 * week + 6)
+    if exam_date is not None:
+        end = min(end, exam_date)
+    if start > end:
+        return []
+    return [start + timedelta(days=offset) for offset in range((end - start).days + 1)]
+
+
+def _pack_day(
+    days: list[date], used_by_day: dict[date, float], cost: float, daily_budget: float
+) -> tuple[date | None, bool]:
+    """Choose one day by the shared daily-budget rule.
+
+    Returns the chosen day and whether it fits normally (including the one
+    oversized unit allowed on an otherwise empty day). A caller that may move
+    work to a later week can reject the least-loaded fallback.
+    """
+    for day in days:
+        used = used_by_day.get(day, 0.0)
+        if used + cost <= daily_budget or used == 0.0:
+            return day, True
+    if not days:
+        return None, False
+    return min(days, key=lambda day: (used_by_day.get(day, 0.0), day)), False
+
+
+def _plan_item_cost_hours(
+    item: StudyPlanItem, masteries: dict[int, float], params: EngineParams
+) -> float:
+    if item.item_type == StudyPlanItem.ItemType.MOCK:
+        return float(settings.PLAN_MOCK_HOURS)
+    if item.item_type == StudyPlanItem.ItemType.VARIANT:
+        return float(settings.PLAN_VARIANT_HOURS)
+    if item.item_type == StudyPlanItem.ItemType.REVIEW:
+        return review_cost_hours(item.node)
+    return _node_cost_hours(item.node, masteries.get(item.node_id, 0.0), params)
 
 
 def review_cost_hours(node: KnowledgeNode) -> float:
@@ -297,7 +355,7 @@ def planned_checkpoint_specs(
 
     variant_start = schedule_start or today
     mock_weeks = {
-        max(0, (due_date - variant_start).days // 7)
+        _week_index(due_date, variant_start)
         for _, due_date, _ in specs
         if due_date >= variant_start
     }
@@ -318,7 +376,10 @@ def planned_checkpoint_specs(
     for week in range(weeks_left):
         if available_variants <= 0 or week in mock_weeks:
             continue
-        week_date = variant_start + timedelta(days=7 * week)
+        week_days = _week_days(variant_start, week, exam_date - timedelta(days=1))
+        if not week_days:
+            continue
+        week_date = week_days[0]
         phase = phase_for_date(
             plan_start,
             exam_date,
@@ -417,7 +478,8 @@ def _fill_plan_items(
     checkpoint_hours: dict[int, float] = {}
     review_hours: dict[int, float] = {}
     learning_hours: dict[int, float] = {}
-    learning_days: dict[int, int] = {}
+    used_by_day: dict[date, float] = {}
+    daily_budget = hours_per_week / 7.0
     existing_checkpoints = list(
         plan.items.exclude(status=StudyPlanItem.Status.DONE)
         .filter(item_type__in=(StudyPlanItem.ItemType.MOCK, StudyPlanItem.ItemType.VARIANT))
@@ -430,13 +492,14 @@ def _fill_plan_items(
     for item in existing_checkpoints:
         if item.due_date is None or item.due_date < schedule_start:
             continue
-        week = max(0, (item.due_date - schedule_start).days // 7)
+        week = _week_index(item.due_date, schedule_start)
         cost = (
             float(settings.PLAN_MOCK_HOURS)
             if item.item_type == StudyPlanItem.ItemType.MOCK
             else float(settings.PLAN_VARIANT_HOURS)
         )
         checkpoint_hours[week] = checkpoint_hours.get(week, 0.0) + cost
+        used_by_day[item.due_date] = used_by_day.get(item.due_date, 0.0) + cost
 
     skipped_existing = {StudyPlanItem.ItemType.MOCK: 0, StudyPlanItem.ItemType.VARIANT: 0}
     for item_type, due_date, cost in planned_checkpoint_specs(
@@ -451,14 +514,14 @@ def _fill_plan_items(
             continue
         if due_date < schedule_start:
             continue
-        week = max(0, (due_date - schedule_start).days // 7)
+        week = _week_index(due_date, schedule_start)
         if (
             item_type == StudyPlanItem.ItemType.VARIANT
             and any(
                 item.item_type == StudyPlanItem.ItemType.MOCK
                 and item.due_date
                 and item.due_date >= schedule_start
-                and max(0, (item.due_date - schedule_start).days // 7) == week
+                and _week_index(item.due_date, schedule_start) == week
                 for item in existing_checkpoints
             )
         ):
@@ -473,6 +536,7 @@ def _fill_plan_items(
         )
         order += 1
         checkpoint_hours[week] = checkpoint_hours.get(week, 0.0) + cost
+        used_by_day[due_date] = used_by_day.get(due_date, 0.0) + cost
     existing_reviews = list(
         plan.items.exclude(status=StudyPlanItem.Status.DONE)
         .filter(item_type=StudyPlanItem.ItemType.REVIEW, node__isnull=False)
@@ -510,23 +574,24 @@ def _fill_plan_items(
     for item in existing_reviews:
         if item.due_date is None or item.due_date < schedule_start:
             continue
-        week = max(0, (item.due_date - schedule_start).days // 7)
+        week = _week_index(item.due_date, schedule_start)
         cost = review_cost_hours(item.node)
         remaining = max(hours_per_week - checkpoint_hours.get(week, 0.0), 0.0)
         base_cap = remaining * share_at(item.due_date)
         review_caps[week] = max(review_caps.get(week, base_cap), base_cap, cost)
         review_hours[week] = review_hours.get(week, 0.0) + cost
+        used_by_day[item.due_date] = used_by_day.get(item.due_date, 0.0) + cost
         scheduled_review_dates.setdefault(item.node_id, set()).add(item.due_date)
 
     def place_review(mastery, target_date: date) -> date | None:
-        week = max(0, (target_date - schedule_start).days // 7)
+        week = _week_index(target_date, schedule_start)
+        target_week = week
         cost = review_cost_hours(mastery.node)
         while weeks_left is None or week < weeks_left:
-            scheduled_due = (
-                target_date
-                if week == max(0, (target_date - schedule_start).days // 7)
-                else schedule_start + timedelta(days=7 * week)
-            )
+            week_days = _week_days(schedule_start, week, student.exam_date)
+            if not week_days:
+                return None
+            scheduled_due = target_date if week == target_week else week_days[0]
             if student.exam_date and scheduled_due >= student.exam_date:
                 return None
             remaining = max(hours_per_week - checkpoint_hours.get(week, 0.0), 0.0)
@@ -546,6 +611,9 @@ def _fill_plan_items(
                 )
                 place_review.order += 1
                 review_hours[week] = used + cost
+                used_by_day[scheduled_due] = (
+                    used_by_day.get(scheduled_due, 0.0) + cost
+                )
                 scheduled_review_dates.setdefault(mastery.node_id, set()).add(
                     scheduled_due
                 )
@@ -606,14 +674,20 @@ def _fill_plan_items(
             # Дальше экзамена планировать нечего: остаток честно не помещается.
             unplanned += 1
             continue
-        week_date = schedule_start + timedelta(days=7 * week)
+        days = _week_days(schedule_start, week, student.exam_date)
+        if not days:
+            unplanned += 1
+            continue
+        week_date = days[0]
         if phase_at(week_date).code == EXAM and masteries.get(node.id, 0.0) <= 0:
             unplanned += 1
             continue
-        day_in_week = learning_days.get(week, 0)
-        due = schedule_start + timedelta(days=7 * week + min(day_in_week, 6))
-        if student.exam_date and due > student.exam_date:
-            due = student.exam_date
+        due, _fits_daily_budget = _pack_day(
+            days, used_by_day, node_hours, daily_budget
+        )
+        if due is None:
+            unplanned += 1
+            continue
         for item_type in (StudyPlanItem.ItemType.LESSON, StudyPlanItem.ItemType.PRACTICE):
             if (node.id, item_type) in done_pairs:
                 continue
@@ -623,7 +697,7 @@ def _fill_plan_items(
             )
             order += 1
         learning_hours[week] = learning_hours.get(week, 0.0) + node_hours
-        learning_days[week] = day_in_week + 1
+        used_by_day[due] = used_by_day.get(due, 0.0) + node_hours
     if plan.unplanned_nodes != unplanned:
         plan.unplanned_nodes = unplanned
         plan.save(update_fields=["unplanned_nodes"])
@@ -1049,7 +1123,7 @@ def move_item(item, new_date) -> StudyPlanItem:
     if exam_date and new_date > exam_date:
         raise PlanItemMoveRefused("Дата позже экзамена — план так не строят.")
     item.due_date = new_date
-    item.week_index = max(0, (new_date - today).days // 7)
+    item.week_index = _week_index(new_date, today)
     item.origin = StudyPlanItem.Origin.MANUAL
     item.save(update_fields=["due_date", "week_index", "origin"])
     item_title = item.node.title if item.node_id else {
@@ -1067,20 +1141,170 @@ def move_item(item, new_date) -> StudyPlanItem:
 
 @transaction.atomic
 def carry_over_overdue(student, on_date=None) -> int:
-    """Перенести просроченные пункты на сегодня.
-
-    Пропущенный день не должен превращаться в мёртвый груз: пункт с прошедшей
-    датой остаётся первым по очереди, но получает сегодняшний срок, иначе
-    «просрочено» копится и перестаёт что-либо значить.
-    """
+    """Переложить короткий пропуск в остаток недели без лавины на сегодня."""
+    if student.is_showcase:
+        return 0
     plan = get_active_plan(student)
     if plan is None:
         return 0
     today = on_date or timezone.localdate()
-    overdue = plan.items.filter(
+    overdue_qs = plan.items.filter(
         status=StudyPlanItem.Status.PENDING, due_date__lt=today
     )
-    return overdue.update(due_date=today)
+    if not overdue_qs.exists():
+        return 0
+
+    # Двухнедельный простой обслуживает отдельный сценарий с мажорной
+    # карточкой. Не переносим его пункты за несколько часов до того, как
+    # detect_inactivity пересоберёт весь план.
+    inactivity_cutoff = timezone.now() - timedelta(
+        days=settings.INACTIVITY_REBUILD_DAYS
+    )
+    if (
+        plan.created_at < inactivity_cutoff
+        and not student.attempts.filter(created_at__gte=inactivity_cutoff).exists()
+    ):
+        return 0
+
+    from .schedule import WEEK_START
+
+    days_from_week_start = (today.weekday() - WEEK_START) % 7
+    week_end = today + timedelta(days=6 - days_from_week_start)
+    items = list(
+        plan.items.filter(
+            status=StudyPlanItem.Status.PENDING,
+            due_date__lte=week_end,
+        )
+        .select_related("node", "node__cluster")
+        .order_by("order")
+    )
+    overdue_ids = {item.id for item in items if item.due_date < today}
+    original_dates = {item.id: item.due_date for item in items}
+    daily_budget = max(float(student.weekly_hours), 0.0) / 7.0
+    masteries = mastery_map(student)
+    params = _engine_params()
+
+    def is_checkpoint(item: StudyPlanItem) -> bool:
+        return item.item_type in (
+            StudyPlanItem.ItemType.MOCK,
+            StudyPlanItem.ItemType.VARIANT,
+        )
+
+    # Будущие чекпоинты сохраняют рассчитанные planner-ом даты и заранее
+    # занимают бюджет своего дня. Просроченный чекпоинт переносится, но не
+    # может быть снят с расписания.
+    fixed = [
+        item for item in items
+        if is_checkpoint(item) and item.due_date >= today
+    ]
+    flexible = [item for item in items if item not in fixed]
+    flexible.sort(
+        key=lambda item: (
+            _active_priority(item),
+            item.id not in overdue_ids,
+            item.order,
+        )
+    )
+    used_by_day = {day: 0.0 for day in (
+        today + timedelta(days=offset)
+        for offset in range((week_end - today).days + 1)
+    )}
+    for item in fixed:
+        used_by_day[item.due_date] += _plan_item_cost_hours(
+            item, masteries, params
+        )
+
+    assigned: dict[int, date | None] = {item.id: item.due_date for item in fixed}
+    days = list(used_by_day)
+    grouped: dict[tuple[str, int], list[StudyPlanItem]] = {}
+    for item in flexible:
+        key = (
+            ("node", item.node_id)
+            if item.node_id
+            and item.item_type
+            in (StudyPlanItem.ItemType.LESSON, StudyPlanItem.ItemType.PRACTICE)
+            else ("item", item.id)
+        )
+        grouped.setdefault(key, []).append(item)
+    units = list(grouped.values())
+    units.sort(
+        key=lambda unit: (
+            min(_active_priority(item) for item in unit),
+            not any(item.id in overdue_ids for item in unit),
+            min(item.order for item in unit),
+        )
+    )
+    overflowed = False
+    for unit in units:
+        representative = unit[0]
+        cost = _plan_item_cost_hours(representative, masteries, params)
+        protected = any(
+            item.origin in (
+                StudyPlanItem.Origin.URGENT,
+                StudyPlanItem.Origin.MANUAL,
+            )
+            or is_checkpoint(item)
+            for item in unit
+        )
+        due, fits = _pack_day(days, used_by_day, cost, daily_budget)
+        if (overflowed or not fits) and not protected:
+            for item in unit:
+                assigned[item.id] = None
+            overflowed = True
+            continue
+        for item in unit:
+            assigned[item.id] = due
+        if due is not None:
+            used_by_day[due] += cost
+
+    changed = []
+    for item in items:
+        new_date = assigned.get(item.id)
+        old_date = original_dates[item.id]
+        if item.id in overdue_ids and (
+            item.carried_from is None or old_date < item.carried_from
+        ):
+            item.carried_from = old_date
+        if item.due_date != new_date:
+            item.due_date = new_date
+            if new_date is not None:
+                item.week_index = _week_index(new_date, today)
+        if item.due_date != old_date or (
+            item.id in overdue_ids and item.carried_from == old_date
+        ):
+            changed.append(item)
+    if changed:
+        StudyPlanItem.objects.bulk_update(
+            changed, ["due_date", "week_index", "carried_from"]
+        )
+
+    scheduled_overdue = sum(
+        assigned.get(item_id) is not None for item_id in overdue_ids
+    )
+    returned_overdue = len(overdue_ids) - scheduled_overdue
+    log_plan_change(
+        student,
+        reason=PlanChangeLog.Reason.CARRY_OVER,
+        description=_carry_over_description(
+            len(overdue_ids), scheduled_overdue, returned_overdue
+        ),
+    )
+    return len(overdue_ids)
+
+
+def _carry_over_description(total: int, scheduled: int, returned: int) -> str:
+    missed = (
+        f"Пропущен {total} пункт"
+        if ru_plural(total, "one", "few", "many") == "one"
+        else f"Пропущено {total} {ru_plural(total, 'пункт', 'пункта', 'пунктов')}"
+    )
+    if returned == 0:
+        return f"{missed} — все расставил на эту неделю."
+    return (
+        f"{missed}: {scheduled} расставил на эту неделю, "
+        f"{returned} {ru_plural(returned, 'вернётся', 'вернутся', 'вернутся')} "
+        "в план следующих недель."
+    )
 
 
 def items_for_period(student, start, end):

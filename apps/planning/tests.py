@@ -1,4 +1,6 @@
+from collections import Counter
 from datetime import timedelta
+from unittest.mock import patch
 
 from django.test import TestCase
 from django.utils import timezone
@@ -9,6 +11,7 @@ from apps.knowledge.tests import make_node, make_student
 from apps.events.models import Event
 from apps.planning.models import (
     PlanChangeLog,
+    StudyPlan,
     StudyPlanItem,
     Trajectory,
     TrajectoryTransition,
@@ -529,3 +532,88 @@ class WeeklyCapacityTests(TestCase):
 
         # Горизонта нет — откладывать нечего.
         self.assertEqual(plan.unplanned_nodes, 0)
+
+
+class DailyCapacityTests(TestCase):
+    def test_light_nodes_fill_all_days_without_breaking_pairs(self):
+        today = timezone.localdate()
+        monday = today - timedelta(days=today.weekday())
+        student = make_student("daily-capacity", target_score=80)
+        student.weekly_hours = 8
+        student.exam_date = monday + timedelta(days=28)
+        student.save(update_fields=["weekly_hours", "exam_date"])
+        cluster = None
+        for index in range(28):
+            node = make_node(
+                f"daily-light-{index}", cluster=cluster, hours_estimate=0.25
+            )
+            cluster = node.cluster
+
+        with self.settings(PLAN_MOCK_FIRST_DAYS=1000), patch(
+            "apps.planning.services.timezone.localdate", return_value=monday
+        ):
+            plan = build_study_plan(student)
+
+        lessons = list(
+            plan.items.filter(item_type=StudyPlanItem.ItemType.LESSON)
+            .order_by("due_date", "order")
+        )
+        per_day = Counter(item.due_date for item in lessons if item.week_index == 0)
+        self.assertEqual(set(per_day), {monday + timedelta(days=i) for i in range(7)})
+        self.assertTrue(
+            all(count * 0.25 <= student.weekly_hours / 7 for count in per_day.values())
+        )
+        practice_dates = dict(
+            plan.items.filter(item_type=StudyPlanItem.ItemType.PRACTICE)
+            .values_list("node_id", "due_date")
+        )
+        self.assertTrue(
+            all(practice_dates[item.node_id] == item.due_date for item in lessons)
+        )
+
+    def test_reviews_and_checkpoints_reserve_their_actual_days(self):
+        from apps.planning.services import _fill_plan_items
+
+        today = timezone.localdate()
+        monday = today - timedelta(days=today.weekday())
+        student = make_student("daily-reservations", target_score=80)
+        student.weekly_hours = 8
+        student.exam_date = monday + timedelta(days=180)
+        student.save(update_fields=["weekly_hours", "exam_date"])
+        review_node = make_node("daily-review-reservation")
+        set_mastery(student, review_node, 100)
+        learning_node = make_node(
+            "daily-learning-reservation",
+            cluster=review_node.cluster,
+            hours_estimate=0.75,
+        )
+        plan = StudyPlan.objects.create(student=student, target_score=80)
+        StudyPlanItem.objects.create(
+            plan=plan,
+            node=review_node,
+            item_type=StudyPlanItem.ItemType.REVIEW,
+            due_date=monday,
+            order=0,
+        )
+        StudyPlanItem.objects.create(
+            plan=plan,
+            item_type=StudyPlanItem.ItemType.MOCK,
+            due_date=monday + timedelta(days=1),
+            order=1,
+        )
+
+        with self.settings(PLAN_MOCK_FIRST_DAYS=1000), patch(
+            "apps.planning.services.timezone.localdate", return_value=monday
+        ):
+            _fill_plan_items(student, plan, None, schedule_start=monday, order_start=2)
+
+        learning_dates = set(
+            plan.items.filter(
+                node=learning_node,
+                item_type__in=(
+                    StudyPlanItem.ItemType.LESSON,
+                    StudyPlanItem.ItemType.PRACTICE,
+                ),
+            ).values_list("due_date", flat=True)
+        )
+        self.assertEqual(learning_dates, {monday + timedelta(days=2)})
