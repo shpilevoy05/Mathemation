@@ -13,6 +13,7 @@
     {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
     <button class="button button-primary" type="submit">Войти</button>
   </form>
-  <p class="auth-switch">Есть код приглашения? <a href="{% url 'register' %}">Зарегистрироваться</a></p>
+  <p class="auth-switch">Нет аккаунта? <a href="{% url 'signup' %}">Зарегистрироваться</a></p>
+  <p class="auth-switch">Есть код приглашения? <a href="{% url 'register' %}">Регистрация по коду</a></p>
   <p class="legal-links"><a href="{% url 'legal_terms' %}">Пользовательское соглашение</a> · <a href="{% url 'legal_privacy' %}">Политика обработки персональных данных</a></p>
 </section></div>{% endblock %}

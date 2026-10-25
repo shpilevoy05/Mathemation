@@ -30,6 +30,9 @@ DEFAULTS = {
     "TWO_FACTOR_BLOCK_SECONDS": 15 * 60,
     "PASSWORD_RESET_MAX_ATTEMPTS": 5,
     "PASSWORD_RESET_BLOCK_SECONDS": 60 * 60,
+    "SIGNUP_MAX_FAILURES": 20,
+    "SIGNUP_MAX_SUCCESSES": 5,
+    "SIGNUP_WINDOW_SECONDS": 60 * 60,
 }
 
 
@@ -91,3 +94,44 @@ two_factor_guard = BruteForceGuard(
 password_reset_guard = BruteForceGuard(
     "password_reset", "PASSWORD_RESET_MAX_ATTEMPTS", "PASSWORD_RESET_BLOCK_SECONDS"
 )
+
+
+class SignupGuard:
+    """Separate hourly counters for invalid and successful open registrations."""
+
+    @property
+    def max_failures(self) -> int:
+        return int(getattr(settings, "SIGNUP_MAX_FAILURES", DEFAULTS["SIGNUP_MAX_FAILURES"]))
+
+    @property
+    def max_successes(self) -> int:
+        return int(getattr(settings, "SIGNUP_MAX_SUCCESSES", DEFAULTS["SIGNUP_MAX_SUCCESSES"]))
+
+    @property
+    def window_seconds(self) -> int:
+        return int(getattr(settings, "SIGNUP_WINDOW_SECONDS", DEFAULTS["SIGNUP_WINDOW_SECONDS"]))
+
+    def _key(self, kind: str, ip: str) -> str:
+        return f"guard:signup:{kind}:ip:{ip}"
+
+    def is_blocked(self, ip: str) -> bool:
+        return (
+            cache.get(self._key("failure", ip), 0) >= self.max_failures
+            or cache.get(self._key("success", ip), 0) >= self.max_successes
+        )
+
+    def _increment(self, kind: str, ip: str) -> None:
+        key = self._key(kind, ip)
+        count = cache.get(key, 0) + 1
+        cache.set(key, count, timeout=self.window_seconds)
+        if count in {self.max_failures, self.max_successes}:
+            logger.warning("signup limit reached: kind=%s ip=%s count=%s", kind, ip, count)
+
+    def register_failure(self, ip: str) -> None:
+        self._increment("failure", ip)
+
+    def register_success(self, ip: str) -> None:
+        self._increment("success", ip)
+
+
+signup_guard = SignupGuard()

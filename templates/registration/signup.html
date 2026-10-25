@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Регистрация — Матемация{% endblock %}
+{% block content %}
+<div class="auth-shell">
+  <section class="auth-card">
+    <div class="auth-brand">{% include "partials/logo.html" with size="lg" %}</div>
+    <p class="auth-tagline">Для тех, кто ценит время и деньги</p>
+    <h1>Создать аккаунт</h1>
+    {% if not open_signup_enabled %}
+      <p>Сейчас регистрация доступна только по приглашению.</p>
+      <p class="auth-switch"><a href="{{ invite_url }}">Ввести код приглашения</a></p>
+    {% else %}
+      <p>Выберите роль и начните подготовку.</p>
+      {% if form.non_field_errors %}<p class="form-error">{{ form.non_field_errors|join:" " }}</p>{% endif %}
+      <form method="post" class="stack-form" novalidate>
+        {% csrf_token %}
+        {{ form.website }}
+        {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+        <fieldset class="role-tiles">
+          <legend>{{ form.role.label }}</legend>
+          {% for radio in form.role %}
+            <label class="role-tile" for="{{ radio.id_for_label }}">{{ radio.tag }}
+              <span><b>{{ radio.choice_label }}</b><small>{% if radio.data.value == "parent" %}Отчёт о ребёнке раз в неделю{% else %}Диагностика, план и прогноз{% endif %}</small></span>
+            </label>
+          {% endfor %}
+        </fieldset>
+        {% if form.role.errors %}<p class="form-error">{{ form.role.errors|join:" " }}</p>{% endif %}
+        {% for field in form %}
+          {% if field.name != 'website' and field.name != 'role' and field.name != 'accept_terms' and field.name != 'accept_privacy' and field.name != 'age_declaration' %}
+            <label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}
+            {% if field.errors %}<p class="form-error">{{ field.errors|join:" " }}</p>{% endif %}
+          {% endif %}
+        {% endfor %}
+        <div class="consent-list">
+          <label for="{{ form.accept_terms.id_for_label }}">{{ form.accept_terms }}<span>Я принимаю <a href="{% url 'legal_terms' %}" target="_blank" rel="noopener">пользовательское соглашение</a></span></label>
+          {% if form.accept_terms.errors %}<p class="form-error">{{ form.accept_terms.errors|join:" " }}</p>{% endif %}
+          <label for="{{ form.accept_privacy.id_for_label }}">{{ form.accept_privacy }}<span>Даю согласие на <a href="{% url 'legal_privacy' %}" target="_blank" rel="noopener">обработку персональных данных</a></span></label>
+          {% if form.accept_privacy.errors %}<p class="form-error">{{ form.accept_privacy.errors|join:" " }}</p>{% endif %}
+          <label for="{{ form.age_declaration.id_for_label }}">{{ form.age_declaration }}<span>{{ form.age_declaration.label }}</span></label>
+          {% if form.age_declaration.errors %}<p class="form-error">{{ form.age_declaration.errors|join:" " }}</p>{% endif %}
+        </div>
+        <button class="button button-primary" type="submit">Создать аккаунт</button>
+      </form>
+      <p class="auth-switch">Есть код приглашения? <a href="{{ invite_url }}">Регистрация по коду</a></p>
+      <p class="auth-switch"><a href="{{ login_url }}">Уже есть аккаунт — войти</a></p>
+    {% endif %}
+    <p class="legal-links"><a href="{% url 'legal_terms' %}">Пользовательское соглашение</a> · <a href="{% url 'legal_privacy' %}">Политика обработки персональных данных</a></p>
+  </section>
+</div>
+{% endblock %}

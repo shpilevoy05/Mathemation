@@ -10,9 +10,73 @@ from django.db import transaction
 from django.utils import timezone
 
 from .models import Invite, ParentProfile, StudentGroup, StudentProfile, User
+from .validators import validate_available_username
 
 INVITE_TTL_DAYS = 14
 INVITE_CODE_BYTES = 8
+
+
+@transaction.atomic
+def create_account(
+    *,
+    role: str,
+    username: str,
+    email: str,
+    password: str,
+    first_name: str = "",
+    group: StudentGroup | None = None,
+    subject_students=(),
+    parent_child_consent: bool = False,
+    consent_ip: str | None = None,
+    consent_user_agent: str = "",
+) -> User:
+    """Create a complete student or parent account for every registration flow."""
+    if role not in {User.Role.STUDENT, User.Role.PARENT}:
+        raise ValidationError("Эта роль недоступна для регистрации.")
+    username = validate_available_username(username)
+    email = email.strip().lower()
+    if User.objects.filter(email__iexact=email, is_active=True).exists():
+        raise ValidationError(
+            "Этот адрес электронной почты уже используется другим активным пользователем."
+        )
+    subject_students = list(subject_students)
+    if subject_students and (role != User.Role.PARENT or not parent_child_consent):
+        raise ValidationError("Нужно согласие законного представителя.")
+
+    user = User.objects.create_user(
+        username=username,
+        email=email,
+        password=password,
+        role=role,
+        first_name=first_name.strip(),
+    )
+    if role == User.Role.STUDENT:
+        profile = StudentProfile.objects.create(user=user, is_showcase=False)
+        if group is not None:
+            group.students.add(profile)
+        from apps.economy.catalog import grant_base_avatars
+        from apps.economy.models import Wallet
+        from apps.gamification.models import GamificationProfile
+
+        Wallet.objects.create(student=profile)
+        GamificationProfile.objects.create(student=profile)
+        grant_base_avatars(profile)
+        _log_account_event("account.create", actor=user, student=profile, role=role)
+    else:
+        parent = ParentProfile.objects.create(user=user, is_showcase=False)
+        if subject_students:
+            parent.children.add(*subject_students)
+        _log_account_event("account.create", actor=user, role=role)
+
+    from apps.legal.services import record_current_consents
+
+    record_current_consents(
+        user,
+        ip=consent_ip,
+        user_agent=consent_user_agent,
+        subject_students=subject_students,
+    )
+    return user
 
 
 def create_invite(created_by: User | None, *, role: str = User.Role.STUDENT,
@@ -51,40 +115,16 @@ def accept_invite(
         raise ValidationError("Код приглашения уже использован.")
     if invite.expires_at < timezone.now():
         raise ValidationError("Срок действия кода истёк.")
-    if User.objects.filter(username=username).exists():
-        raise ValidationError("Пользователь с таким логином уже существует.")
-    email = email.strip().lower()
-    if User.objects.filter(email__iexact=email, is_active=True).exists():
-        raise ValidationError(
-            "Этот адрес электронной почты уже используется другим активным пользователем."
-        )
-
-    user = User.objects.create_user(
-        username=username, email=email, password=password, role=invite.role
-    )
-    if invite.role == User.Role.STUDENT:
-        profile = StudentProfile.objects.create(user=user)
-        if invite.group is not None:
-            invite.group.students.add(profile)
-        # Базовые аватары выдаются сразу: кабинет не должен встречать ученика
-        # пустым кружком с буквой.
-        from apps.economy.catalog import grant_base_avatars
-
-        grant_base_avatars(profile)
-    elif invite.role == User.Role.PARENT:
-        parent = ParentProfile.objects.create(user=user)
-        if invite.for_student_id:
-            if not parent_child_consent:
-                raise ValidationError("Нужно согласие законного представителя.")
-            parent.children.add(invite.for_student)
-
-    from apps.legal.services import record_current_consents
-
-    record_current_consents(
-        user,
-        ip=consent_ip,
-        user_agent=consent_user_agent,
+    user = create_account(
+        role=invite.role,
+        username=username,
+        email=email,
+        password=password,
+        group=invite.group,
         subject_students=[invite.for_student] if invite.for_student_id else [],
+        parent_child_consent=parent_child_consent,
+        consent_ip=consent_ip,
+        consent_user_agent=consent_user_agent,
     )
 
     invite.used_by = user
@@ -251,5 +291,5 @@ def set_group_students(group: StudentGroup, students) -> StudentGroup:
 
 
 def active_students(group: StudentGroup | None = None):
-    queryset = StudentProfile.objects.filter(user__is_active=True)
+    queryset = StudentProfile.objects.filter(user__is_active=True, is_showcase=False)
     return queryset.filter(groups=group) if group is not None else queryset

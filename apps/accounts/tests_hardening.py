@@ -123,6 +123,40 @@ class LoginBruteForceTests(TestCase):
             self._attempt("wrong")
         self.assertNotContains(self._attempt("wrong"), "Слишком много неудачных попыток")
 
+    def test_canonical_username_login_accepts_any_case(self):
+        response = self.client.post(
+            self.url,
+            {"username": "BRUTE-TARGET", "password": "korova-9-luna"},
+        )
+
+        self.assertRedirects(response, "/", fetch_redirect_response=False)
+        self.assertEqual(int(self.client.session["_auth_user_id"]), self.user.pk)
+
+    def test_legacy_uppercase_username_is_tried_exactly_first(self):
+        legacy = User.objects.create_user("LegacyUser", password="korova-9-luna")
+
+        response = self.client.post(
+            self.url,
+            {"username": "LegacyUser", "password": "korova-9-luna"},
+        )
+
+        self.assertRedirects(response, "/", fetch_redirect_response=False)
+        self.assertEqual(int(self.client.session["_auth_user_id"]), legacy.pk)
+
+    def test_case_variants_share_the_same_throttle_key(self):
+        from apps.accounts.throttling import login_guard
+
+        for username in ("BRUTE-TARGET", "Brute-Target", "brute-target"):
+            self.client.post(
+                self.url, {"username": username, "password": "wrong"}
+            )
+
+        response = self._attempt("korova-9-luna")
+
+        self.assertEqual(login_guard.max_attempts, 3)
+        self.assertContains(response, "Слишком много неудачных попыток")
+        self.assertNotIn("_auth_user_id", self.client.session)
+
 
 class InviteBruteForceTests(TestCase):
     def setUp(self):

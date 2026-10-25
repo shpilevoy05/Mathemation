@@ -2,6 +2,7 @@
 
 import logging
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import login, update_session_auth_hash
 from django.contrib.auth.forms import PasswordChangeForm
@@ -9,12 +10,13 @@ from django.contrib.auth.views import LoginView, PasswordResetConfirmView, Passw
 from django.core.exceptions import ValidationError
 from django.shortcuts import redirect, render
 from django.urls import reverse, reverse_lazy
+from django.utils.http import url_has_allowed_host_and_scheme
 
 from django.contrib.auth.decorators import login_required
 
 from .forms import (
-    AccountSettingsForm, InviteRegistrationForm, ParentInviteAcceptanceForm,
-    TwoFactorCodeForm,
+    AccountSettingsForm, CanonicalAuthenticationForm, InviteRegistrationForm,
+    OpenSignupForm, ParentInviteAcceptanceForm, TwoFactorCodeForm,
 )
 from .models import Invite
 from .services import (
@@ -23,6 +25,7 @@ from .services import (
     active_parent_invites,
     clear_password_change_requirement,
     create_parent_invite,
+    create_account,
     revoke_parent_invite,
     update_account,
 )
@@ -31,6 +34,7 @@ from .throttling import (
     invite_guard,
     login_guard,
     password_reset_guard,
+    signup_guard,
     two_factor_guard,
 )
 from .two_factor import is_required_for, provisioning_uri
@@ -56,6 +60,11 @@ TWO_FACTOR_BLOCKED_MESSAGE = (
     "Слишком много неверных кодов. Подождите 15 минут — за это время код в "
     "приложении сменится несколько раз."
 )
+from .validators import canonical_login_username
+SIGNUP_BLOCKED_MESSAGE = (
+    "С этого адреса было слишком много регистраций или попыток. "
+    "Попробуйте снова через час."
+)
 
 
 class ThrottledLoginView(LoginView):
@@ -66,9 +75,10 @@ class ThrottledLoginView(LoginView):
     """
 
     template_name = "registration/login.html"
+    authentication_form = CanonicalAuthenticationForm
 
     def _senders(self, request) -> list[str]:
-        username = (request.POST.get("username") or "").strip().lower()
+        username = canonical_login_username(request.POST.get("username") or "")
         senders = [f"ip:{client_ip(request)}"]
         if username:
             senders.append(f"user:{username}")
@@ -253,6 +263,69 @@ def register_by_invite(request, code: str = ""):
         "registration/register.html",
         {"form": form, "login_url": reverse("login")},
     )
+
+
+def signup(request):
+    if request.user.is_authenticated:
+        return redirect("/")
+
+    next_url = request.POST.get("next") or request.GET.get("next") or ""
+    if not settings.OPEN_SIGNUP_ENABLED:
+        return render(request, "registration/signup.html", {
+            "open_signup_enabled": False,
+            "invite_url": reverse("register"),
+            "login_url": reverse("login"),
+        })
+
+    if request.method == "POST" and (request.POST.get("website") or "").strip():
+        logger.warning("signup honeypot triggered: ip=%s", client_ip(request))
+        messages.success(request, "Регистрация завершена. Теперь можно войти.")
+        return redirect("login")
+
+    form = OpenSignupForm(request.POST or None)
+    ip = client_ip(request)
+    if request.method == "POST":
+        if signup_guard.is_blocked(ip):
+            logger.warning("signup blocked: ip=%s", ip)
+            form.add_error(None, SIGNUP_BLOCKED_MESSAGE)
+        elif form.is_valid():
+            try:
+                user = create_account(
+                    role=form.cleaned_data["role"],
+                    first_name=form.cleaned_data["first_name"],
+                    username=form.cleaned_data["username"],
+                    email=form.cleaned_data["email"],
+                    password=form.cleaned_data["password1"],
+                    consent_ip=ip,
+                    consent_user_agent=request.META.get("HTTP_USER_AGENT", ""),
+                )
+            except ValidationError as error:
+                signup_guard.register_failure(ip)
+                form.add_error(None, error)
+            else:
+                signup_guard.register_success(ip)
+                login(request, user)
+                if next_url and url_has_allowed_host_and_scheme(
+                    next_url,
+                    allowed_hosts={request.get_host()},
+                    require_https=request.is_secure(),
+                ):
+                    return redirect(next_url)
+                return redirect(
+                    "parent_dashboard"
+                    if user.role == user.Role.PARENT
+                    else "diagnostics"
+                )
+        else:
+            signup_guard.register_failure(ip)
+
+    return render(request, "registration/signup.html", {
+        "form": form,
+        "next": next_url,
+        "open_signup_enabled": True,
+        "invite_url": reverse("register"),
+        "login_url": reverse("login"),
+    })
 
 
 @login_required
