@@ -154,8 +154,9 @@ class BacklogView(views.APIView):
     def get(self, request):
         student = get_student(request)
         items = (
-            MistakeBacklogItem.objects.filter(student=student)
-            .exclude(status=MistakeBacklogItem.Status.RESOLVED)
+            MistakeBacklogItem.objects.filter(
+                student=student, status__in=MistakeBacklogItem.active_statuses()
+            )
             .select_related("assignment", "node")
         )
         return Response([
@@ -177,16 +178,20 @@ class DueReviewsView(views.APIView):
 
     def get(self, request):
         student = get_student(request)
+        from .services import daily_backlog
+
         return Response([
             {
                 "id": r.id,
                 "due_date": r.due_date,
                 "interval_days": r.interval_days,
-                "assignment_id": r.backlog_item.assignment_id,
-                "assignment": r.backlog_item.assignment.title,
+                "assignment_id": r.assignment_id or r.backlog_item.assignment_id,
+                "assignment": (r.assignment or r.backlog_item.assignment).title,
+                "statement": (r.assignment or r.backlog_item.assignment).statement,
+                "figure": (r.assignment or r.backlog_item.assignment).figure,
                 "node": r.backlog_item.node.title,
             }
-            for r in due_reviews(student)
+            for r in daily_backlog(student)["today"]
         ])
 
 
@@ -202,7 +207,7 @@ class CompleteReviewView(views.APIView):
             backlog_item__student=student,
             status=ReviewSchedule.Status.PENDING, due_date__lte=timezone.localdate(),
         )
-        assignment = review.backlog_item.assignment
+        assignment = review.assignment or review.backlog_item.assignment
         if assignment.exam_part != Assignment.Part.PART1:
             return Response({"detail": "Решение второй части должен проверить эксперт."}, status=409)
         answer = request.data.get("answer", "")
@@ -216,7 +221,7 @@ class CompleteReviewView(views.APIView):
         review = complete_review(review, success=attempt.is_correct)
         review.backlog_item.refresh_from_db()
         item = review.backlog_item
-        resolved = item.status == MistakeBacklogItem.Status.RESOLVED
+        resolved = item.status in MistakeBacklogItem.closed_statuses()
         payload = {
             "status": review.status,
             "is_correct": attempt.is_correct,

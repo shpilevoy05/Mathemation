@@ -61,8 +61,10 @@ def review_stats(student, node) -> dict:
     from apps.practice.models import MistakeBacklogItem
     from apps.practice.services import due_reviews
 
-    open_items = MistakeBacklogItem.objects.filter(student=student, node=node).exclude(
-        status=MistakeBacklogItem.Status.RESOLVED
+    open_items = MistakeBacklogItem.objects.filter(
+        student=student,
+        assignment__skill_tags__node=node,
+        status__in=MistakeBacklogItem.active_statuses(),
     )
     due = list(due_reviews(student).filter(backlog_item__node=node))
     return {

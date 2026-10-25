@@ -18,6 +18,7 @@ DATA_IRREVERSIBLE_MIGRATIONS = {
     "knowledge.0007_renumber_ege_tasks_2027": "Merged task numbers cannot be split reliably.",
     "knowledge.0010_repair_ege_tasks_2027": "Replaced task links and profile data are not snapshotted.",
     "planning.0004_seed_named_trajectories": "Previous trajectory values are not recorded.",
+    "practice.0008_merge_backlog_and_repair_reviews": "Original duplicate statuses and survivor fields are not snapshotted.",
 }
 
 

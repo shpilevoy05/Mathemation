@@ -63,6 +63,7 @@ class MistakeBacklogItem(models.Model):
         OPEN = "open"
         IN_REVIEW = "in_review"  # queued for spaced repetition
         RESOLVED = "resolved"
+        MERGED = "merged"  # superseded duplicate retained for history
 
     class ErrorType(models.TextChoices):
         ALGEBRAIC_SLIP = "algebraic_slip"
@@ -89,6 +90,23 @@ class MistakeBacklogItem(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     resolved_at = models.DateTimeField(null=True, blank=True)
 
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["student", "assignment"],
+                condition=models.Q(status__in=["open", "in_review"]),
+                name="uniq_open_backlog_student_assignment",
+            )
+        ]
+
+    @classmethod
+    def active_statuses(cls):
+        return (cls.Status.OPEN, cls.Status.IN_REVIEW)
+
+    @classmethod
+    def closed_statuses(cls):
+        return (cls.Status.RESOLVED, cls.Status.MERGED)
+
 
 class ReviewSchedule(models.Model):
     """Интервальный повтор для одного пункта backlog: 1/3/7/30 дней."""
@@ -97,9 +115,15 @@ class ReviewSchedule(models.Model):
         PENDING = "pending"
         COMPLETED = "completed"
         MISSED = "missed"
+        CANCELLED = "cancelled"
 
     backlog_item = models.ForeignKey(
         MistakeBacklogItem, on_delete=models.CASCADE, related_name="reviews"
+    )
+    assignment = models.ForeignKey(
+        "content.Assignment", on_delete=models.PROTECT, null=True, blank=True,
+        related_name="scheduled_reviews",
+        help_text="Аналогичная задача; null означает исходную задачу карточки.",
     )
     interval_days = models.PositiveSmallIntegerField()
     due_date = models.DateField()

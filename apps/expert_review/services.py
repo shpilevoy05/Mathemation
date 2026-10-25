@@ -151,11 +151,18 @@ def finish_review(request: ExpertReviewRequest, reviewer, score_by_criteria: dic
             request.assignment.skill_tags.values_list("node_id", flat=True)
         )
         for node in request.related_nodes.exclude(pk__in=tagged_ids):
-            register_mistake(request.student, request.assignment, node)
+            register_mistake(
+                request.student,
+                request.assignment,
+                node,
+                increment_existing=False,
+            )
     else:
         open_items = MistakeBacklogItem.objects.filter(
-            student=request.student, assignment=request.assignment
-        ).exclude(status=MistakeBacklogItem.Status.RESOLVED)
+            student=request.student,
+            assignment=request.assignment,
+            status__in=MistakeBacklogItem.active_statuses(),
+        )
         now = timezone.now()
         for item in open_items:
             item.status = MistakeBacklogItem.Status.RESOLVED
@@ -198,7 +205,8 @@ def apply_error_tags(request: ExpertReviewRequest) -> None:
     items = MistakeBacklogItem.objects.filter(
         student=request.student,
         assignment=request.assignment,
-    ).exclude(status=MistakeBacklogItem.Status.RESOLVED)
+        status__in=MistakeBacklogItem.active_statuses(),
+    )
     for item in items:
         error_type = by_node.get(item.node_id, default_type)
         if error_type:

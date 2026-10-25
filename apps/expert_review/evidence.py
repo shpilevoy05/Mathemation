@@ -58,6 +58,8 @@ def apply_step_marks(review) -> dict:
         SolutionStepMark.objects.filter(review=review).select_related("step", "step__node")
     )
     summary = {"done": [], "wrong": [], "missing": []}
+    wrong_nodes = []
+    error_type = MistakeBacklogItem.ErrorType.UNKNOWN
     for mark in marks:
         step = mark.step
         node = step.node
@@ -69,11 +71,18 @@ def apply_step_marks(review) -> dict:
         update_mastery(review.student, node, correct, signal_weight(step.signal))
         if correct:
             continue
+        wrong_nodes.append(node)
+        candidate_type = STAGE_ERROR_TYPES.get(
+            step.stage, MistakeBacklogItem.ErrorType.UNKNOWN
+        )
+        if error_type == MistakeBacklogItem.ErrorType.UNKNOWN:
+            error_type = candidate_type
+    if wrong_nodes:
         register_mistake(
-            review.student, review.assignment, node,
-            error_type=STAGE_ERROR_TYPES.get(
-                step.stage, MistakeBacklogItem.ErrorType.UNKNOWN
-            ),
+            review.student,
+            review.assignment,
+            error_type=error_type,
+            affected_nodes=wrong_nodes,
         )
     return summary
 
@@ -84,6 +93,7 @@ def apply_score_ratio(review) -> None:
     ratio = 0.0 if max_score <= 0 else max(0.0, min(1.0, float(review.total_score or 0) / max_score))
     from apps.planning.services import autocomplete_items_for_node, autocomplete_review_items
 
+    missed_nodes = []
     for tag in review.assignment.skill_tags.select_related("node"):
         if ratio > 0:
             update_mastery(
@@ -103,11 +113,17 @@ def apply_score_ratio(review) -> None:
                 review_result=False if ratio == 0 else None,
                 track_review=ratio == 0,
             )
-            register_mistake(review.student, review.assignment, tag.node)
+            missed_nodes.append(tag.node)
         else:
             autocomplete_items_for_node(review.student, tag.node)
         if ratio >= 0.5:
             autocomplete_review_items(review.student, tag.node)
+    if missed_nodes:
+        register_mistake(
+            review.student,
+            review.assignment,
+            affected_nodes=missed_nodes,
+        )
 
 
 def missing_required_steps(review) -> list[SolutionStep]:

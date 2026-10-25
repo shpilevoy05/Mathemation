@@ -64,9 +64,10 @@ class TrackView(views.APIView):
         student = get_student(request)
         states = node_states(student)
         open_mistake_nodes = set(
-            MistakeBacklogItem.objects.filter(student=student)
-            .exclude(status=MistakeBacklogItem.Status.RESOLVED)
-            .values_list("node_id", flat=True)
+            MistakeBacklogItem.objects.filter(
+                student=student,
+                status__in=MistakeBacklogItem.active_statuses(),
+            ).values_list("assignment__skill_tags__node_id", flat=True)
         )
 
         track = []
