@@ -14,9 +14,11 @@
   <link rel="stylesheet" href="{% asset 'css/app.css' %}">
   {% comment %}Анимации косметики собраны из спецификации дизайна отдельным файлом: их правит дизайнер, и мешать их с версткой кабинета не стоит.{% endcomment %}
   <link rel="stylesheet" href="{% asset 'css/cosmetics.css' %}">
+  {% comment %}demo.js идёт раньше app.js: он должен перехватить запись и окна до того, как кабинет их запустит.{% endcomment %}
+  {% if demo.active %}<script src="{% asset 'js/demo.js' %}" defer></script>{% endif %}
   <script src="{% asset 'js/app.js' %}" defer></script>
 </head>
-<body{% if not user.is_authenticated or hide_nav %} class="no-rail"{% endif %}>
+<body{% if not show_chrome or hide_nav %} class="no-rail"{% endif %}>
   {% include "partials/icons.html" %}
   {% include "partials/art.html" %}
   {% comment %}
@@ -25,11 +27,11 @@
   На странице второго фактора рельс тоже скрыт: человек ещё не вошёл до конца,
   и ссылки, по которым его всё равно вернут назад, только путают.
   {% endcomment %}
-  {% if user.is_authenticated and not hide_nav %}
+  {% if show_chrome and not hide_nav %}
   <header class="site-header">
     <div class="header-inner">
       <a class="brand" href="/" aria-label="Матемация">{% include "partials/logo.html" with size="sm" %}</a>
-      {% if user.is_authenticated %}
+      {% if show_chrome %}
         {% is_expert user as expert_access %}
         {% is_methodist user as methodist_access %}
         {% comment %}
@@ -96,41 +98,56 @@
               </div>
             </a>
           {% endif %}
-          {% if not expert_access and not methodist_access and user.student_profile %}
+          {% if not expert_access and not methodist_access and chrome_student and demo.role != 'parent' %}
             <div class="rail-streak">
               <svg aria-hidden="true"><use href="#i-flame"></use></svg>
               <div>
-                <strong>{{ user.student_profile.gamification_profile.streak_current|default:0 }} дн.</strong>
+                <strong>{{ chrome_student.gamification_profile.streak_current|default:0 }} дн.</strong>
                 <small>серия жива, если заниматься сегодня</small>
               </div>
             </div>
           {% endif %}
+          {% if not demo.active %}
           <button class="rail-feedback" type="button" data-feedback-open>
             <svg aria-hidden="true"><use href="#i-chat"></use></svg><span>Сообщить о проблеме</span>
           </button>
+          {% endif %}
           <div class="account-menu">
             {% comment %}Свой значок в рельсе — единственное место, где косметика живая: купленное движение должно быть видно владельцу.{% endcomment %}
-            {% if user.student_profile %}{% include "partials/avatar.html" with size="sm" motion=True %}{% endif %}
+            {% if chrome_student and demo.role != 'parent' %}{% include "partials/avatar.html" with user=chrome_student.user size="sm" motion=True %}{% endif %}
             <span class="account-name">
-              <strong>{{ user.get_full_name|default:user.username }}</strong>
-              {% if user.student_profile %}
-                <small class="num">уровень {{ user.student_profile.gamification_profile.level|default:1 }} · Σ {{ user.student_profile.wallet.balance|default:0 }}</small>
+              <strong>{% if demo.active %}{{ demo.account_name }}{% else %}{{ user.get_full_name|default:user.username }}{% endif %}</strong>
+              {% if chrome_student and demo.role != 'parent' %}
+                <small class="num">уровень {{ chrome_student.gamification_profile.level|default:1 }} · Σ {{ chrome_student.wallet.balance|default:0 }}</small>
               {% endif %}
             </span>
-            <form method="post" action="{% url 'logout' %}">
+            {% if not demo.active %}<form method="post" action="{% url 'logout' %}">
               {% csrf_token %}<button class="button" type="submit">Выйти</button>
-            </form>
+            </form>{% endif %}
           </div>
         </div>
       {% endif %}
     </div>
   </header>
   {% endif %}
-  <main class="page-shell">
+  {% if demo.active %}
+    {{ demo|json_script:"demo-data" }}
+    <div class="demo-bar" role="region" aria-label="Демо-версия">
+      <p><b>Демо</b><span>{% if demo.role == "parent" %}Так видит подготовку мама Ани. Ничего не сохраняется.{% else %}Это кабинет ученицы Ани из 11 класса. Можно нажимать и решать — ничего не сохраняется.{% endif %}</span></p>
+      <div class="demo-bar-actions">
+        <button class="demo-bar-link" type="button" data-demo-tour hidden>Обучение</button>
+        {% if demo.role == "parent" %}<a class="demo-bar-link" href="/demo/">Кабинет ученика</a>{% else %}<a class="demo-bar-link" href="/demo/parent/">Отчёт родителя</a>{% endif %}
+        <a class="demo-bar-link" href="/" data-demo-keep>О платформе</a>
+        <a class="button button-small demo-bar-cta" href="{{ demo.signup_url }}">Начать заниматься</a>
+      </div>
+    </div>
+  {% endif %}
+  <main class="{% block main_class %}page-shell{% endblock %}">
+    {% if demo_preparing %}<p class="notice">Демонстрационный кабинет готовится. Загляните немного позже.</p>{% endif %}
     {% if messages %}{% for message in messages %}<p class="notice">{{ message }}</p>{% endfor %}{% endif %}
     {% block content %}{% endblock %}
   </main>
-  {% if user.is_authenticated and not hide_nav %}
+  {% if show_chrome and not hide_nav and not demo.active %}
   <dialog id="feedback-dialog" class="app-dialog feedback-dialog" aria-labelledby="feedback-title">
     <div class="feedback-head">
       <h2 id="feedback-title">Сообщить о проблеме</h2>

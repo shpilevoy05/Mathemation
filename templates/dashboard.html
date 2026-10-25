@@ -13,7 +13,7 @@
     <span class="hero-decor hero-decor--beam" style="bottom: 0"><span></span></span>
     <div>
       <p class="eyebrow">{{ gamification.streak_current }}-й день подряд · до экзамена {{ days_to_exam|default:"—" }} дн.</p>
-      <h1>Привет, {{ user.first_name|default:user.username }}</h1>
+      <h1>Привет, {{ student.user.first_name|default:student.user.username }}</h1>
       <p>
         {% if trajectory %}Траектория <b>{{ trajectory.title }}</b> · {{ trajectory.weekly_load_hours }} ч/нед.{% else %}Траектория появится после диагностики.{% endif %}
         {% if today_items %}Сегодня {{ today_items|length }} пункт(а) плана — и серия продлится.{% else %}На сегодня пунктов плана нет.{% endif %}
@@ -59,6 +59,7 @@
     </a>
   {% endif %}
 
+  {% if demo.try_tasks %}{% include "partials/demo_try.html" %}{% endif %}
   <section class="card card-wide forecast-card">
     <div class="section-heading">
       <h2>Прогноз на сегодня</h2>

@@ -6,7 +6,7 @@
 {% elif not child %}<section class="empty-state"><h1>Родительский кабинет</h1><p>К профилю пока не привязан ученик.</p></section>
 {% else %}
   <section class="parent-hero card">
-    <div><p class="eyebrow">Родительский отчёт</p><h1>Как дела у {{ child.user.get_full_name|default:child.user.username }}</h1><p>Неделя {{ report.week_start|date:"d.m" }}–{{ week_end|date:"d.m.Y" }}</p></div>
+    <div><p class="eyebrow">Родительский отчёт</p><h1>{{ child.user.get_full_name|default:child.user.username }}: итоги недели</h1><p>Неделя {{ report.week_start|date:"d.m" }}–{{ week_end|date:"d.m.Y" }}</p></div>
     <div class="gauge-wrap">
       <svg class="gauge gauge-svg" viewBox="0 0 200 110" width="200" height="110" role="img" aria-label="Прогноз {{ report_data.dynamics.current_predicted_score|default:0 }} из 100">
         <defs><linearGradient id="gaugeGrad" x1="0" y1="0" x2="1" y2="0"><stop class="gauge-stop-from" offset="0"/><stop class="gauge-stop-to" offset="1"/></linearGradient></defs>
