@@ -132,8 +132,9 @@ class Command(BaseCommand):
                 SkillMastery.Status.PRACTICED,
             ),
         ).count()
-        backlog = MistakeBacklogItem.objects.filter(student=student).exclude(
-            status=MistakeBacklogItem.Status.RESOLVED
+        backlog = MistakeBacklogItem.objects.filter(
+            student=student,
+            status__in=MistakeBacklogItem.active_statuses(),
         ).count()
         today_plan = plan.items.filter(due_date=today).count()
         self.stdout.write(
@@ -214,7 +215,7 @@ class Command(BaseCommand):
             is_showcase=True,
             target_score=80,
             start_score=52,
-            weekly_hours=12,
+            weekly_hours=16,
             exam_date=today + timedelta(days=225),
             primary_calibration=8.5,
             primary_error_variance=9.0,
@@ -586,8 +587,9 @@ class Command(BaseCommand):
             if tag is not None:
                 candidates.append((assignment, tag.node))
         existing = list(
-            MistakeBacklogItem.objects.filter(student=student).exclude(
-                status=MistakeBacklogItem.Status.RESOLVED
+            MistakeBacklogItem.objects.filter(
+                student=student,
+                status__in=MistakeBacklogItem.active_statuses(),
             )
         )
         index = 0

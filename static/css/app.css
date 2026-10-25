@@ -706,7 +706,7 @@ input[type=range]:focus-visible::-webkit-slider-thumb { outline: 3px solid var(-
 .mentor-note { margin: var(--space-3) 0 0; font-size: var(--fs-xs); }
 .success-icon { width: 52px; height: 52px; border-radius: 50%; background: var(--success); font-size: var(--fs-2xl); }
 .review-today { margin-bottom: var(--space-4-5); }
-.count-badge { min-width: 38px; height: 38px; border-radius: 50%; }
+.count-badge { min-width: 38px; height: 38px; padding-inline: var(--space-2-5); border-radius: 999px; white-space: nowrap; }
 .review-list article, .mistake-list article { display: flex; justify-content: space-between; align-items: center; gap: var(--space-4-5); padding: var(--space-3-5) 0; border-top: 1px solid var(--line); }
 .review-list article.card, .mistake-list article.card { padding: var(--space-4) var(--space-5); border-top: 0; }
 .mistake-meta { text-align: right; }
@@ -2111,3 +2111,9 @@ button.demo-bar-link { min-height: 0; }
 .role-tile:has(input:checked) { border-color: var(--primary); background: var(--primary-soft); }
 .role-tile:has(input:focus-visible) { outline: 3px solid var(--primary-soft); outline-offset: 2px; }
 @media (max-width: 420px) { .role-tiles { grid-template-columns: 1fr; } }
+
+/* Отработка: очередь и подсказка, когда она копится или когда ошибок мало. */
+.backlog-note { margin: 0 0 var(--space-3); padding: var(--space-2-5) var(--space-3); border-radius: var(--radius-sm); color: var(--ink-2); background: var(--card-2); font-size: var(--fs-sm); line-height: 1.5; }
+.backlog-note.is-warn { color: var(--warm-ink); background: var(--warm-tint); }
+.backlog-note.is-good { color: var(--track-success); background: var(--success-tint); }
+.backlog-note a { font-weight: 700; }

@@ -192,8 +192,9 @@
       {% else %}<p class="empty-copy">На сегодня пунктов плана нет. Можно заглянуть в карту навыков.</p>{% endif %}
     </section>
 
-    <section class="card">
-      <p class="eyebrow">Возврат ошибок</p><h2>Отработка на сегодня</h2>
+    <section class="card backlog-card">
+      <div class="section-heading"><div><p class="eyebrow">Возврат ошибок</p><h2>Отработка на сегодня</h2></div>{% if backlog_state.today %}<span class="count-badge">{{ backlog_state.today }}{% if backlog_state.waiting %} из {{ backlog_state.today|add:backlog_state.waiting }}{% endif %}</span>{% endif %}</div>
+      {% if backlog_state.status == "piling" %}<p class="backlog-note is-warn">Отработка копится: в очереди {{ backlog_state.waiting }}, при нынешнем темпе — около {{ backlog_state.days_to_clear }} дн.{% if backlog_state.extra_hours_hint %} Добавь {{ backlog_state.extra_hours_hint }} ч в неделю — успеешь и отработку, и новые темы. <a href="{% url 'forecast' %}">Изменить часы</a>{% endif %}</p>{% elif backlog_state.waiting %}<p class="backlog-note">Ещё в очереди: {{ backlog_state.waiting }} — разберёшь за ближайшие {{ backlog_state.days_to_clear|default:"несколько" }} дн., по мере места в плане.</p>{% elif backlog_state.status == "light" %}<p class="backlog-note is-good">Ошибок мало — освободившееся время план отдал новым темам.</p>{% endif %}
       {% if due_reviews %}<ul class="plain-list">{% for review in due_reviews %}<li><strong>{{ review.backlog_item.node.title }}</strong><small>{{ review.backlog_item.assignment.title }}</small></li>{% endfor %}</ul><a class="button button-secondary" href="{% url 'practice_backlog' %}">Перейти к отработке</a>{% else %}<p>Повторов на сегодня нет — петли ошибок под контролем.</p>{% endif %}
     </section>
     <section class="card quick-links"><p class="eyebrow">Разделы</p><h2>Куда дальше</h2><a href="{% url 'knowledge_map' %}">Карта навыков <span>→</span></a><a href="{% url 'track' %}">Дорожка <span>→</span></a><a href="{% url 'forecast' %}">Прогноз и потолок <span>→</span></a><a href="{% url 'diagnostics' %}">Диагностика <span>→</span></a><a href="{% url 'homework' %}">Домашки <span>→</span></a><a href="{% url 'daily_challenge' %}">Задание дня <span>→</span></a><a href="{% url 'shop' %}">Магазин <span>→</span></a></section>

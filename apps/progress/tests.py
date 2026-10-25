@@ -1,5 +1,6 @@
 from datetime import timedelta
 
+from django.core.cache import cache
 from django.core.management import call_command
 from django.test import TestCase
 from django.utils import timezone
@@ -8,7 +9,7 @@ from apps.accounts.models import StudentProfile
 from apps.knowledge.services import set_mastery
 from apps.knowledge.tests import make_node, make_student
 from apps.planning.services import build_study_plan
-from apps.practice.models import Attempt, MistakeBacklogItem
+from apps.practice.models import Attempt, MistakeBacklogItem, ReviewSchedule
 from apps.practice.services import submit_attempt
 from apps.practice.tests import make_assignment
 from apps.progress.services import (
@@ -21,6 +22,7 @@ from apps.progress.services import (
     forecast_breakdown,
     forecast_interval,
     localize_parent_report_payload,
+    plan_contract,
     predict_score,
     primary_to_scaled,
     ru_plural,
@@ -173,6 +175,53 @@ class CeilingForecastTests(TestCase):
         forecast = ceiling_forecast(student)
 
         self.assertIn(learning.id, forecast["unreachable_node_ids"])
+
+    def test_large_backlog_lowers_ceiling_and_raises_needed_hours(self):
+        student = make_student(
+            "backlog-ceiling",
+            weekly_hours=8,
+            target_score=80,
+            exam_date=timezone.localdate() + timedelta(days=7),
+        )
+        assignments = []
+        cluster = None
+        for index in range(20):
+            node = make_node(
+                f"backlog-ceiling-{index}",
+                cluster=cluster,
+                hours_estimate=1,
+                exam_part=1,
+            )
+            cluster = node.cluster
+            assignments.append(make_assignment(node, part=1))
+
+        empty = ceiling_forecast(student)
+        student.target_score = empty["ceiling_score"]
+        student.save(update_fields=["target_score"])
+        cache.clear()
+        empty_contract = plan_contract(student)
+        for index, assignment in enumerate(assignments):
+            item = MistakeBacklogItem.objects.create(
+                student=student,
+                assignment=assignment,
+                node=assignment.skill_tags.get().node,
+                status=MistakeBacklogItem.Status.IN_REVIEW,
+            )
+            ReviewSchedule.objects.create(
+                backlog_item=item,
+                interval_days=1,
+                due_date=timezone.localdate() - timedelta(days=index % 2),
+            )
+        cache.clear()
+
+        loaded = ceiling_forecast(student)
+        loaded_contract = plan_contract(student)
+        self.assertLess(loaded["ceiling_score"], empty["ceiling_score"])
+        self.assertIsNotNone(empty_contract["needed_hours"])
+        self.assertIsNotNone(loaded_contract["needed_hours"])
+        self.assertGreater(
+            loaded_contract["needed_hours"], empty_contract["needed_hours"]
+        )
 
 
 class ParentReportTests(TestCase):

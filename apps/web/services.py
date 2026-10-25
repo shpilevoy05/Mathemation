@@ -27,7 +27,12 @@ from apps.mocks.models import MockExam, MockExamResult
 from apps.planning.models import PlanChangeLog, StudyPlanItem, TrajectoryTransition
 from apps.planning.services import get_active_plan, items_for_period, plan_phase
 from apps.practice.models import Attempt, MistakeBacklogItem
-from apps.practice.services import due_reviews, practice_queue
+from apps.practice.services import (
+    backlog_state,
+    daily_backlog,
+    due_review_presentations,
+    practice_queue,
+)
 from apps.progress.models import ProgressSnapshot
 from apps.progress.services import ceiling_forecast
 
@@ -220,6 +225,7 @@ BACKLOG_STATUS_LABELS = {
     "open": "открыта",
     "in_review": "на интервальных повторах",
     "resolved": "закрыта",
+    "merged": "объединена",
 }
 PLAN_STATUS_LABELS = {
     StudyPlanItem.Status.PENDING: "Запланировано",
@@ -284,7 +290,8 @@ def next_learning_action(student):
     running = MockExamResult.objects.filter(student=student, status="in_progress").order_by("started_at").first()
     if running:
         return {"url": reverse("mock_run", args=[running.pk]), "title": "Продолжить пробник"}
-    review = due_reviews(student).first()
+    reviews = daily_backlog(student)["today"]
+    review = reviews[0] if reviews else None
     if review:
         return {"url": reverse("practice_backlog") + f"#review-{review.pk}", "title": "Повторить задачу"}
     plan = get_active_plan(student)
@@ -352,7 +359,8 @@ def dashboard_context(student, *, read_only=False):
         "week_items": _prepare_plan_items(
             items_for_period(student, week_start, week_start + timedelta(days=6))
         ),
-        "due_reviews": due_reviews(student),
+        "due_reviews": due_review_presentations(student),
+        "backlog_state": backlog_state(student, today),
         "snapshot": snapshot,
         "target_score": student.target_score,
         "has_plan": plan is not None,
@@ -894,9 +902,10 @@ def track_context(student):
     states = node_states(student)
     due_dates = plan_due_dates(student)
     open_mistake_nodes = set(
-        MistakeBacklogItem.objects.filter(student=student)
-        .exclude(status=MistakeBacklogItem.Status.RESOLVED)
-        .values_list("node_id", flat=True)
+        MistakeBacklogItem.objects.filter(
+            student=student,
+            status__in=MistakeBacklogItem.active_statuses(),
+        ).values_list("assignment__skill_tags__node_id", flat=True)
     )
     clusters = []
     current_assigned = False
@@ -1437,14 +1446,17 @@ def practice_backlog_context(student):
             "error_type": ERROR_TYPE_LABELS[item.error_type],
             "error_count": item.error_count,
             "resolved_at": item.resolved_at,
-            "is_resolved": item.status == MistakeBacklogItem.Status.RESOLVED,
+            "is_resolved": item.status in MistakeBacklogItem.closed_statuses(),
         }
         for item in items
     ]
+    queue = daily_backlog(student)
     return {
         "backlog_items": [item for item in prepared if not item["is_resolved"]],
         "resolved_items": [item for item in prepared if item["is_resolved"]],
-        "due_reviews": due_reviews(student),
+        "due_reviews": due_review_presentations(student, reviews=queue["today"]),
+        "waiting_count": queue["waiting_count"],
+        "waiting_days_estimate": queue["waiting_days_estimate"],
         "expert_reviews": expert_verdicts(student),
     }
 

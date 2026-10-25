@@ -477,6 +477,7 @@ def _fill_plan_items(
     order = order_start
     checkpoint_hours: dict[int, float] = {}
     review_hours: dict[int, float] = {}
+    backlog_hours: dict[int, float] = {}
     learning_hours: dict[int, float] = {}
     used_by_day: dict[date, float] = {}
     daily_budget = hours_per_week / 7.0
@@ -571,13 +572,50 @@ def _fill_plan_items(
             else final_review_week_share
         )
 
+    # Mistake reviews and topic reviews spend one repetition allowance.  The
+    # backlog is allocated first because overdue cards must remain visible;
+    # topic reviews then use only the rest of the same cap.
+    from apps.practice.services import backlog_allocations
+
+    if weeks_left is None:
+        pending_learning_hours = sum(
+            _node_cost_hours(node, masteries.get(node.id, 0.0), params)
+            for node in nodes
+            if not node.is_embedded
+        )
+        learning_share = max(1.0 - float(review_week_share), 0.1)
+        allocation_weeks = max(
+            1,
+            ceil(pending_learning_hours / max(hours_per_week * learning_share, 0.1)) + 4,
+        )
+    else:
+        allocation_weeks = weeks_left
+    backlog_days = [
+        day
+        for week_index in range(allocation_weeks)
+        for day in _week_days(schedule_start, week_index, student.exam_date)
+    ]
+    backlog_by_day = backlog_allocations(
+        student, backlog_days, topic_hours_by_day={}
+    )
+    for day, allocation in backlog_by_day.items():
+        hours = allocation["hours"]
+        if not hours:
+            continue
+        week_index = _week_index(day, schedule_start)
+        backlog_hours[week_index] = backlog_hours.get(week_index, 0.0) + hours
+        used_by_day[day] = used_by_day.get(day, 0.0) + hours
+
     for item in existing_reviews:
         if item.due_date is None or item.due_date < schedule_start:
             continue
         week = _week_index(item.due_date, schedule_start)
         cost = review_cost_hours(item.node)
-        remaining = max(hours_per_week - checkpoint_hours.get(week, 0.0), 0.0)
-        base_cap = remaining * share_at(item.due_date)
+        base_cap = max(
+            hours_per_week * share_at(item.due_date)
+            - backlog_hours.get(week, 0.0),
+            0.0,
+        )
         review_caps[week] = max(review_caps.get(week, base_cap), base_cap, cost)
         review_hours[week] = review_hours.get(week, 0.0) + cost
         used_by_day[item.due_date] = used_by_day.get(item.due_date, 0.0) + cost
@@ -594,8 +632,11 @@ def _fill_plan_items(
             scheduled_due = target_date if week == target_week else week_days[0]
             if student.exam_date and scheduled_due >= student.exam_date:
                 return None
-            remaining = max(hours_per_week - checkpoint_hours.get(week, 0.0), 0.0)
-            base_cap = remaining * share_at(scheduled_due)
+            base_cap = max(
+                hours_per_week * share_at(scheduled_due)
+                - backlog_hours.get(week, 0.0),
+                0.0,
+            )
             used = review_hours.get(week, 0.0)
             cap = review_caps.get(week, max(base_cap, cost))
             if used + cost <= cap:
@@ -652,6 +693,36 @@ def _fill_plan_items(
 
     order = place_review.order
 
+    # Repack the backlog against the topic reviews that were just placed.
+    # This makes the learning remainder exact instead of reserving the same
+    # optimistic backlog amount on days where a topic review already uses it.
+    topic_hours_by_day: dict[date, float] = {}
+    for item in plan.items.exclude(status=StudyPlanItem.Status.DONE).filter(
+        item_type=StudyPlanItem.ItemType.REVIEW,
+        due_date__in=backlog_days,
+        node__isnull=False,
+    ).select_related("node"):
+        topic_hours_by_day[item.due_date] = (
+            topic_hours_by_day.get(item.due_date, 0.0) + review_cost_hours(item.node)
+        )
+    for day, allocation in backlog_by_day.items():
+        used_by_day[day] = max(
+            used_by_day.get(day, 0.0) - allocation["hours"], 0.0
+        )
+    backlog_hours = {}
+    backlog_by_day = backlog_allocations(
+        student,
+        backlog_days,
+        topic_hours_by_day=topic_hours_by_day,
+    )
+    for day, allocation in backlog_by_day.items():
+        hours = allocation["hours"]
+        if not hours:
+            continue
+        week_index = _week_index(day, schedule_start)
+        backlog_hours[week_index] = backlog_hours.get(week_index, 0.0) + hours
+        used_by_day[day] = used_by_day.get(day, 0.0) + hours
+
     week = 0
     unplanned = 0
     for node in nodes:
@@ -661,10 +732,12 @@ def _fill_plan_items(
         while (
             checkpoint_hours.get(week, 0.0)
             + review_hours.get(week, 0.0)
+            + backlog_hours.get(week, 0.0)
             + learning_hours.get(week, 0.0)
             > 0
             and checkpoint_hours.get(week, 0.0)
             + review_hours.get(week, 0.0)
+            + backlog_hours.get(week, 0.0)
             + learning_hours.get(week, 0.0)
             + node_hours
             > hours_per_week
@@ -715,14 +788,31 @@ def recommended_weekly_hours(student, exam_date=None) -> int | None:
     if exam_date is None:
         return None
     nodes, masteries, _weight_set, params = _pending_nodes_and_params(student)
-    if not nodes:
-        return 0
     total_hours = sum(
         _node_cost_hours(node, masteries.get(node.id, 0.0), params)
         for node in nodes
     )
     weeks_left = max(1, ceil((exam_date - timezone.localdate()).days / 7))
-    return max(1, ceil(total_hours / weeks_left))
+    from apps.practice.services import (
+        backlog_weekly_load,
+        pending_backlog_hours,
+        repetition_share,
+    )
+
+    today = timezone.localdate()
+    days_left = max((exam_date - today).days, 0)
+    backlog_hours = pending_backlog_hours(student, before=exam_date)
+    backlog_hours += backlog_weekly_load(student, on_date=today)["weekly_hours"] * weeks_left
+    if not total_hours and not backlog_hours:
+        return 0
+    base = max(1, ceil((total_hours + backlog_hours) / weeks_left))
+    share_units = sum(
+        repetition_share(student, today + timedelta(days=offset)) / 7.0
+        for offset in range(days_left)
+    )
+    if backlog_hours and share_units:
+        base = max(base, ceil(backlog_hours / share_units))
+    return base
 
 
 def _node_hours(node) -> float:
@@ -1209,6 +1299,10 @@ def carry_over_overdue(student, on_date=None) -> int:
         today + timedelta(days=offset)
         for offset in range((week_end - today).days + 1)
     )}
+    from apps.practice.services import backlog_allocations
+
+    for day, allocation in backlog_allocations(student, used_by_day).items():
+        used_by_day[day] += allocation["hours"]
     for item in fixed:
         used_by_day[item.due_date] += _plan_item_cost_hours(
             item, masteries, params

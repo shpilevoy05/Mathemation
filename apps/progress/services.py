@@ -3,6 +3,7 @@ from copy import deepcopy
 from dataclasses import replace
 from datetime import date
 from datetime import timedelta
+from math import ceil
 
 from django.conf import settings
 from django.core.cache import cache
@@ -503,6 +504,26 @@ def _prepare_ceiling(student, exam_date) -> dict:
             student, plan_start, today, exam_date
         )
     )
+    from apps.practice.services import (
+        backlog_weekly_load,
+        pending_backlog_hours,
+        repetition_share,
+    )
+
+    pending_hours = pending_backlog_hours(student, before=exam_date)
+    weeks_left = ceil(days_left / 7) if days_left is not None and days_left > 0 else 0
+    expected_backlog_hours = (
+        backlog_weekly_load(student, on_date=today)["weekly_hours"] * weeks_left
+    )
+    repetition_shares = [
+        repetition_share(student, today + timedelta(days=offset))
+        for offset in range(days_left or 0)
+    ]
+    repetition_hours = review_hours + pending_hours + expected_backlog_hours
+    repetition_capacity = sum(
+        float(student.weekly_hours) / 7.0 * share
+        for share in repetition_shares
+    )
     current_primary = engine_expected_primary(current_states, weights, params)
     current_primary = min(
         max(current_primary + student.primary_calibration, 0.0),
@@ -520,20 +541,33 @@ def _prepare_ceiling(student, exam_date) -> dict:
         "params": params,
         "edges": edges,
         "days_left": days_left,
-        "reserved_hours": review_hours + checkpoint_hours,
+        "reserved_hours": checkpoint_hours + min(
+            repetition_hours, repetition_capacity
+        ),
+        "checkpoint_hours": checkpoint_hours,
+        "repetition_hours": repetition_hours,
+        "repetition_shares": repetition_shares,
         "current_score": int(min(max(current_score, 0), 100)),
         "calibration": student.primary_calibration,
     }
 
 
 def _simulate_prepared_ceiling(prepared: dict, weekly_hours: int) -> dict:
+    repetition_capacity = sum(
+        float(weekly_hours) / 7.0 * share
+        for share in prepared.get("repetition_shares", [])
+    )
+    reserved_hours = prepared.get("checkpoint_hours", 0.0) + min(
+        prepared.get("repetition_hours", 0.0),
+        repetition_capacity,
+    )
     result = simulate_ceiling(
         prepared["states"],
         prepared["edges"],
         prepared["days_left"],
         weekly_hours,
         prepared["params"],
-        reserved_hours=prepared["reserved_hours"],
+        reserved_hours=reserved_hours,
     )
     projected_states = [
         replace(state, mastery=result.mastery_profile.get(state.node_id, state.mastery))
@@ -634,7 +668,14 @@ def plan_contract(student) -> dict:
         return {**base, "reason": "Не указана цель."}
 
     key = _plan_contract_cache_key(student)
-    cached = cache.get(key)
+    from apps.practice.models import ReviewSchedule
+
+    has_pending_backlog = ReviewSchedule.objects.filter(
+        backlog_item__student=student,
+        backlog_item__status__in=MistakeBacklogItem.active_statuses(),
+        status=ReviewSchedule.Status.PENDING,
+    ).exists()
+    cached = None if has_pending_backlog else cache.get(key)
     if cached is not None:
         return cached
 
@@ -687,7 +728,8 @@ def plan_contract(student) -> dict:
         "not_taken": [node.title for node in unreachable[:5]],
         "is_at_risk": status in {"needs_hours", "unreachable"},
     }
-    cache.set(key, result, timeout=60 * 60 * 24)
+    if not has_pending_backlog:
+        cache.set(key, result, timeout=60 * 60 * 24)
     return result
 
 
@@ -876,15 +918,20 @@ def build_parent_report(student, week_start=None, *, persist=True) -> ParentRepo
     chart = forecast_chart(list(reversed(snapshots)), target_score=student.target_score)
 
     open_mistakes = (
-        MistakeBacklogItem.objects.filter(student=student)
-        .exclude(status=MistakeBacklogItem.Status.RESOLVED)
+        MistakeBacklogItem.objects.filter(
+            student=student, status__in=MistakeBacklogItem.active_statuses()
+        )
         .count()
     )
+    from apps.practice.services import backlog_state
+
+    current_backlog_state = backlog_state(student, today)
     error_type_distribution = {
         row["error_type"]: row["total"]
         for row in (
-            MistakeBacklogItem.objects.filter(student=student)
-            .exclude(status=MistakeBacklogItem.Status.RESOLVED)
+            MistakeBacklogItem.objects.filter(
+                student=student, status__in=MistakeBacklogItem.active_statuses()
+            )
             .values("error_type")
             .annotate(total=Sum("error_count"))
         )
@@ -903,8 +950,15 @@ def build_parent_report(student, week_start=None, *, persist=True) -> ParentRepo
         risks.append("На этой неделе не было активности.")
     if overdue:
         risks.append(f"Просрочено пунктов плана: {overdue}.")
-    if open_mistakes >= 5:
-        risks.append(f"Накопилось ошибок на отработку: {open_mistakes}.")
+    if current_backlog_state["status"] == "piling":
+        waiting = current_backlog_state["waiting"]
+        days_to_clear = current_backlog_state["days_to_clear"]
+        risks.append(
+            f"Отработка копится: {waiting} "
+            f"{ru_plural(waiting, 'задача ждёт', 'задачи ждут', 'задач ждут')}, "
+            f"при нынешнем темпе — около {days_to_clear} "
+            f"{ru_plural(days_to_clear, 'день', 'дня', 'дней')}."
+        )
 
     next_item = (
         plan.items.filter(status=StudyPlanItem.Status.PENDING)

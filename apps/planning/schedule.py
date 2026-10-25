@@ -127,24 +127,22 @@ def _plan_entries(student, first: date, last: date) -> dict[date, list[Entry]]:
 
 
 def _review_entries(student, first: date, last: date) -> dict[date, list[Entry]]:
-    from apps.practice.models import ReviewSchedule
+    from apps.practice.services import backlog_allocations
 
     entries: dict[date, list[Entry]] = {}
-    reviews = (
-        ReviewSchedule.objects.filter(
-            backlog_item__student=student, due_date__gte=first, due_date__lte=last
-        )
-        .select_related("backlog_item__node")
-    )
-    for review in reviews:
-        entries.setdefault(review.due_date, []).append(
-            Entry(
-                kind=KIND_REVIEW,
-                title=review.backlog_item.node.title,
-                url=reverse("practice_backlog"),
-                is_done=review.status != ReviewSchedule.Status.PENDING,
+    days = [first + timedelta(days=offset) for offset in range((last - first).days + 1)]
+    for day, allocation in backlog_allocations(
+        student, days, include_expected=False
+    ).items():
+        for review in allocation["reviews"]:
+            entries.setdefault(day, []).append(
+                Entry(
+                    kind=KIND_REVIEW,
+                    title=review.backlog_item.node.title,
+                    url=reverse("practice_backlog") + f"#review-{review.pk}",
+                    is_done=False,
+                )
             )
-        )
     return entries
 
 
