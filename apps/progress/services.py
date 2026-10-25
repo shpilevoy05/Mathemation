@@ -708,7 +708,9 @@ def students_at_risk(curator_user) -> list[dict]:
     from apps.accounts.models import StudentProfile
     from apps.web.permissions import is_methodist
 
-    students = StudentProfile.objects.filter(user__is_active=True).select_related("user")
+    students = StudentProfile.objects.filter(
+        user__is_active=True, is_showcase=False
+    ).select_related("user")
     if not (curator_user.is_superuser or is_methodist(curator_user)):
         students = students.filter(
             groups__is_active=True,
@@ -838,7 +840,7 @@ def _trajectory_block(student, plan) -> dict:
     }
 
 
-def build_parent_report(student, week_start=None) -> ParentReport:
+def build_parent_report(student, week_start=None, *, persist=True) -> ParentReport:
     """Weekly pulse: факт недели, динамика, риски, слабые темы, следующий шаг."""
     today = timezone.localdate()
     week_start = week_start or today - timedelta(days=today.weekday())
@@ -969,6 +971,13 @@ def build_parent_report(student, week_start=None) -> ParentReport:
         "next_step": next_step,
     }
     payload = localize_parent_report_payload(payload)
+    if not persist:
+        existing = ParentReport.objects.filter(
+            student=student, week_start=week_start
+        ).first()
+        return existing or ParentReport(
+            student=student, week_start=week_start, payload=payload
+        )
     report, _ = ParentReport.objects.update_or_create(
         student=student, week_start=week_start, defaults={"payload": payload}
     )

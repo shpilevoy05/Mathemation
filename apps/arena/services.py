@@ -74,7 +74,9 @@ def friends_of(student):
         row.to_student_id if row.from_student_id == student.pk else row.from_student_id
         for row in accepted
     ]
-    return StudentProfile.objects.filter(pk__in=ids).select_related("user")
+    return StudentProfile.objects.filter(
+        pk__in=ids, is_showcase=False
+    ).select_related("user")
 
 
 def existing_friendship(first, second) -> Friendship | None:

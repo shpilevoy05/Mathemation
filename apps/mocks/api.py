@@ -21,7 +21,7 @@ class MockListView(views.APIView):
                 "kind": m.kind,
                 "duration_minutes": m.duration_minutes,
             }
-            for m in MockExam.objects.filter(is_active=True)
+            for m in MockExam.objects.filter(is_active=True, is_showcase=False)
         ])
 
 
@@ -31,7 +31,9 @@ class StartMockView(views.APIView):
 
     def post(self, request, exam_id):
         student = get_student(request)
-        exam = get_object_or_404(MockExam, pk=exam_id, is_active=True)
+        exam = get_object_or_404(
+            MockExam, pk=exam_id, is_active=True, is_showcase=False
+        )
         result = start_mock(student, exam)
         return Response({
             "result_id": result.id,

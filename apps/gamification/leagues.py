@@ -163,10 +163,13 @@ def join_cohort(student, season: LeagueSeason | None = None) -> LeagueMember:
 
 
 def _cohort_with_room(season: LeagueSeason, league: str) -> LeagueCohort:
-    for cohort in season.cohorts.filter(league=league).order_by("index"):
+    for cohort in season.cohorts.filter(league=league).exclude(
+        members__student__is_showcase=True
+    ).order_by("index"):
         if cohort.members.filter(is_filler=False).count() < COHORT_SIZE:
             return cohort
-    index = season.cohorts.filter(league=league).count()
+    used = set(season.cohorts.filter(league=league).values_list("index", flat=True))
+    index = next(value for value in range(len(used) + 1) if value not in used)
     cohort = LeagueCohort.objects.create(season=season, league=league, index=index)
     fill_cohort(cohort)
     return cohort

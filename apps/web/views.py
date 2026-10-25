@@ -3,6 +3,7 @@
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.shortcuts import redirect, render
+from django.urls import reverse
 
 from apps.billing.access import Feature
 from apps.billing.gate import require_feature
@@ -21,8 +22,13 @@ def _render_student_page(request, template_name, context_factory, *args, **kwarg
     return render(request, template_name, context)
 
 
-@login_required
 def dashboard(request):
+    if not request.user.is_authenticated:
+        return render(request, "landing.html", {
+            "demo_urls": {"student": "/demo/", "parent": "/demo/parent/"},
+            "signup_url": reverse("signup"),
+            "login_url": reverse("login"),
+        })
     if is_smm(request.user) and not (
         is_methodist(request.user) or is_expert(request.user)
     ):

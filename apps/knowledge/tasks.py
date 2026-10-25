@@ -8,5 +8,5 @@ def apply_decay_all():
 
     from .services import apply_decay
 
-    for student in StudentProfile.objects.all():
+    for student in StudentProfile.objects.filter(is_showcase=False):
         apply_decay(student)

@@ -1,5 +1,6 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
+from django.db import models
 
 from .models import ParentProfile, StudentProfile, TwoFactorDevice, User
 
@@ -36,6 +37,12 @@ class UserAdmin(DjangoUserAdmin):
     def role_display(self, obj):
         return obj.get_role_display()
 
+    def get_queryset(self, request):
+        return super().get_queryset(request).exclude(
+            models.Q(student_profile__is_showcase=True)
+            | models.Q(parent_profile__is_showcase=True)
+        )
+
 
 @admin.register(StudentProfile)
 class StudentProfileAdmin(admin.ModelAdmin):
@@ -43,8 +50,14 @@ class StudentProfileAdmin(admin.ModelAdmin):
     search_fields = ("user__username",)
     list_select_related = ("user",)
 
+    def get_queryset(self, request):
+        return super().get_queryset(request).filter(is_showcase=False)
 
-admin.site.register(ParentProfile)
+
+@admin.register(ParentProfile)
+class ParentProfileAdmin(admin.ModelAdmin):
+    def get_queryset(self, request):
+        return super().get_queryset(request).filter(is_showcase=False)
 
 
 @admin.register(TwoFactorDevice)

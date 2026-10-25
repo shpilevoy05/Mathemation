@@ -107,6 +107,6 @@ class TrackView(views.APIView):
 
         mocks = [
             {"type": "mock", "mock_id": m.id, "title": m.title}
-            for m in MockExam.objects.filter(is_active=True)
+            for m in MockExam.objects.filter(is_active=True, is_showcase=False)
         ]
         return Response({"track": track, "mock_points": mocks})

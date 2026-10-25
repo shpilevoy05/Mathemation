@@ -80,6 +80,7 @@ from apps.progress.api import (
     ProgressView,
 )
 from apps.web import views as web_views
+from apps.showcase import views as showcase_views
 from apps.legal import views as legal_views
 from apps.legal.api import FeedbackView
 
@@ -244,11 +245,27 @@ urlpatterns = [
         name="parent_invite_revoke",
     ),
     path("pricing/", billing_pages.pricing, name="pricing"),
+    path("signup/", account_views.signup, name="signup"),
     path("invite/", account_views.register_by_invite, name="register"),
     path("invite/<str:code>/", account_views.register_by_invite, name="register_by_invite"),
     path("legal/privacy/", legal_views.privacy, name="legal_privacy"),
     path("legal/terms/", legal_views.terms, name="legal_terms"),
     path("legal/accept/", legal_views.accept_documents, name="legal_accept"),
+    path("demo/api/check/", showcase_views.DemoCheckView.as_view(), name="demo_check"),
+    path("demo/", showcase_views.demo_page, {"page": "dashboard"}, name="demo_dashboard"),
+    path("demo/map/", showcase_views.demo_page, {"page": "map"}, name="demo_map"),
+    path("demo/track/", showcase_views.demo_page, {"page": "track"}, name="demo_track"),
+    path("demo/forecast/", showcase_views.demo_page, {"page": "forecast"}, name="demo_forecast"),
+    path("demo/schedule/", showcase_views.demo_page, {"page": "schedule"}, name="demo_schedule"),
+    path("demo/practice/", showcase_views.demo_page, {"page": "practice"}, name="demo_practice"),
+    path("demo/daily/", showcase_views.demo_page, {"page": "daily"}, name="demo_daily"),
+    path("demo/diagnostics/", showcase_views.demo_page, {"page": "diagnostics"}, name="demo_diagnostics"),
+    path("demo/mocks/", showcase_views.demo_page, {"page": "mocks"}, name="demo_mocks"),
+    path("demo/mocks/result/", showcase_views.demo_mock_result, name="demo_mock_result"),
+    path("demo/arena/", showcase_views.demo_page, {"page": "arena"}, name="demo_arena"),
+    path("demo/leagues/", showcase_views.demo_page, {"page": "leagues"}, name="demo_leagues"),
+    path("demo/shop/", showcase_views.demo_page, {"page": "shop"}, name="demo_shop"),
+    path("demo/parent/", showcase_views.demo_parent, name="demo_parent"),
     path("", web_views.dashboard, name="dashboard"),
     path("map/", web_views.knowledge_map, name="knowledge_map"),
     path("map/node/<int:node_id>/", web_views.knowledge_node, name="knowledge_node"),

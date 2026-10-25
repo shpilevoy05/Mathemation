@@ -302,7 +302,11 @@ def planned_checkpoint_specs(
         if due_date >= variant_start
     }
     available_variants = (
-        MockExam.objects.filter(kind=MockExam.Kind.PART1_VARIANT, is_active=True)
+        MockExam.objects.filter(
+            kind=MockExam.Kind.PART1_VARIANT,
+            is_active=True,
+            is_showcase=False,
+        )
         .exclude(
             results__student=student,
             results__status=MockExamResult.Status.COMPLETED,

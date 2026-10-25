@@ -53,7 +53,8 @@ def expert_queue_context(user):
         review
         for review in (
             ExpertReviewRequest.objects.filter(
-                status=ExpertReviewRequest.Status.SUBMITTED
+                status=ExpertReviewRequest.Status.SUBMITTED,
+                student__is_showcase=False,
             ).select_related("student__user", "assignment", "mock_result")
         )
         if can_finish_review(user, review)
@@ -72,6 +73,7 @@ def expert_queue_context(user):
     escalations = list(
         AiHintSession.objects.filter(
             escalated_to_expert=True,
+            student__is_showcase=False,
             created_at__gte=now - timedelta(days=14),
         )
         .select_related("student__user", "assignment")
@@ -83,7 +85,8 @@ def expert_queue_context(user):
         "pending_count": len(pending),
         "overdue_count": sum(item.is_overdue for item in pending),
         "reviewed_last_7d": ExpertReviewRequest.objects.filter(
-            reviewed_at__gte=now - timedelta(days=7)
+            reviewed_at__gte=now - timedelta(days=7),
+            student__is_showcase=False,
         ).count(),
         "escalations": escalations,
     }
@@ -300,8 +303,9 @@ def next_learning_action(student):
             "title": "Пройти диагностику" if not plan else "Повторить изученное"}
 
 
-def dashboard_context(student):
-    apply_decay(student)
+def dashboard_context(student, *, read_only=False):
+    if not read_only:
+        apply_decay(student)
     today = timezone.localdate()
     week_start = today - timedelta(days=today.weekday())
     plan = get_active_plan(student)
@@ -311,7 +315,11 @@ def dashboard_context(student):
     gamification = gamification_snapshot(student)
     from apps.gamification.models import GamificationProfile
 
-    gamification_profile, _ = GamificationProfile.objects.get_or_create(student=student)
+    gamification_profile = (
+        GamificationProfile.objects.get(student=student)
+        if read_only
+        else GamificationProfile.objects.get_or_create(student=student)[0]
+    )
     level = gamification["level"]
     level_start_xp = 100 * (level - 1) ** 2
     level_end_xp = 100 * level**2
@@ -355,7 +363,7 @@ def dashboard_context(student):
         "has_diagnostic": snapshot is not None and snapshot.start_score is not None,
         "journey_percent": score_journey_percent,
         "gauge": primary_gauge(student, forecast),
-        "wallet_balance": _wallet_balance(student),
+        "wallet_balance": _wallet_balance(student, read_only=read_only),
         "days_to_exam": (
             max((student.exam_date - today).days, 0) if student.exam_date else None
         ),
@@ -404,7 +412,11 @@ def _daily_banner(student) -> dict | None:
     }
 
 
-def _wallet_balance(student) -> int:
+def _wallet_balance(student, *, read_only=False) -> int:
+    if read_only:
+        from apps.economy.models import Wallet
+
+        return Wallet.objects.get(student=student).balance
     from apps.economy.services import get_wallet
 
     return get_wallet(student).balance
@@ -462,8 +474,9 @@ def primary_gauge(student, forecast=None) -> dict:
     return gauge
 
 
-def knowledge_map_context(student, overlay=False):
-    apply_decay(student)
+def knowledge_map_context(student, overlay=False, *, read_only=False):
+    if not read_only:
+        apply_decay(student)
     states = node_states(student)
     unreachable = set()
     if overlay:
@@ -931,7 +944,7 @@ def track_context(student):
             "percent": round(done_points * 100 / len(points)) if points else 0,
         })
     mocks = []
-    for mock in MockExam.objects.filter(is_active=True):
+    for mock in MockExam.objects.filter(is_active=True, is_showcase=False):
         mocks.append(
             _track_point(
                 "mock",
@@ -1007,7 +1020,7 @@ WEEKDAY_LABELS = ["понедельник", "вторник", "среда", "ч�
 WEEKDAY_SHORT = ["пн", "вт", "ср", "чт", "пт", "сб", "вс"]
 
 
-def daily_challenge_context(student) -> dict:
+def daily_challenge_context(student, *, read_only=False) -> dict:
     """Задание дня: сама задача, награда, серия и неделя занятий."""
     from apps.content.services import challenge_state
     from apps.gamification.models import GamificationProfile
@@ -1021,7 +1034,11 @@ def daily_challenge_context(student) -> dict:
 
     today = timezone.localdate()
     week = _week_streak(student, today)
-    profile, _ = GamificationProfile.objects.get_or_create(student=student)
+    profile = (
+        GamificationProfile.objects.get(student=student)
+        if read_only
+        else GamificationProfile.objects.get_or_create(student=student)[0]
+    )
     banner = _daily_banner(student)
     return {
         "challenge": challenge,
@@ -1047,7 +1064,7 @@ def daily_challenge_context(student) -> dict:
     }
 
 
-def shop_context(student) -> dict:
+def shop_context(student, *, read_only=False) -> dict:
     """Витрина: баланс, косметика и расходники с их эффектами."""
     from apps.economy.models import InventoryItem, ShopItem
     from apps.economy.services import active_boost, get_wallet, storefront
@@ -1058,7 +1075,11 @@ def shop_context(student) -> dict:
     )
     owned = {entry.item_id for entry in inventory}
     equipped = {entry.item_id for entry in inventory if entry.is_equipped}
-    wallet = get_wallet(student)
+    wallet = (
+        student.wallet
+        if read_only
+        else get_wallet(student)
+    )
     items, boosts = [], []
     for item in storefront(student=student):
         row = {
@@ -1071,7 +1092,11 @@ def shop_context(student) -> dict:
         }
         (boosts if row["is_consumable"] else items).append(row)
 
-    profile, _ = GamificationProfile.objects.get_or_create(student=student)
+    profile = (
+        GamificationProfile.objects.get(student=student)
+        if read_only
+        else GamificationProfile.objects.get_or_create(student=student)[0]
+    )
     boost = active_boost(student)
     return {
         "balance": wallet.balance,
@@ -1532,7 +1557,11 @@ MOCK_STATUS_LABELS = {
 
 
 def mocks_context(student):
-    exams = list(MockExam.objects.filter(is_active=True).prefetch_related("assignments"))
+    exams = list(
+        MockExam.objects.filter(is_active=True, is_showcase=False).prefetch_related(
+            "assignments"
+        )
+    )
     latest = {}
     for result in (
         MockExamResult.objects.filter(student=student)
@@ -1586,7 +1615,7 @@ def mock_result_context(student, result_id):
     }
 
 
-def parent_context(parent):
+def parent_context(parent, *, read_only=False):
     from apps.progress.services import (
         build_parent_report,
         localize_parent_report_payload,
@@ -1596,7 +1625,7 @@ def parent_context(parent):
     child = parent.children.select_related("user").first()
     if child is None:
         return {"child": None}
-    report = build_parent_report(child)
+    report = build_parent_report(child, persist=not read_only)
     payload = localize_parent_report_payload(report.payload)
     raw_distribution = payload.get("error_type_distribution", {})
     max_error_count = max(raw_distribution.values(), default=0)

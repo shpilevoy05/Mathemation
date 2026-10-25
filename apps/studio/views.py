@@ -669,7 +669,9 @@ def promotion_edit(request, promotion_id=None):
 @methodist_required
 def test_list(request):
     diagnostics = DiagnosticTest.objects.annotate(task_count=Count("assignments"))
-    mocks = MockExam.objects.annotate(task_count=Count("assignments"))
+    mocks = MockExam.objects.filter(is_showcase=False).annotate(
+        task_count=Count("assignments")
+    )
     return render(request, "studio/test_list.html", {
         "diagnostics": diagnostics, "mocks": mocks,
     })
@@ -722,7 +724,11 @@ def diagnostic_edit(request, test_id=None):
 
 @methodist_required
 def mock_edit(request, exam_id=None):
-    exam = get_object_or_404(MockExam, pk=exam_id) if exam_id else MockExam()
+    exam = (
+        get_object_or_404(MockExam, pk=exam_id, is_showcase=False)
+        if exam_id
+        else MockExam()
+    )
     current_ids = list(exam.assignments.values_list("pk", flat=True)) if exam.pk else []
     filters, picker_assignments = _builder_context(request, current_ids)
     if request.method == "POST":

@@ -180,7 +180,7 @@ class HomeworkViewSet(PanelViewSet):
             submissions = _domain_errors(assign_homework_to_group, homework, group)
         else:
             students = StudentProfile.objects.filter(
-                pk__in=student_ids, user__is_active=True
+                pk__in=student_ids, user__is_active=True, is_showcase=False
             )
             if not students:
                 raise ValidationError({"students": "Не выбран ни один активный ученик."})
@@ -207,7 +207,7 @@ class DailyChallengeViewSet(PanelViewSet):
 
 
 class StudentViewSet(PanelViewSet):
-    queryset = StudentProfile.objects.select_related("user", "wallet")
+    queryset = StudentProfile.objects.filter(is_showcase=False).select_related("user", "wallet")
     serializer_class = panel.StudentSerializer
     http_method_names = ["get", "patch", "post", "head", "options"]
 
@@ -262,7 +262,7 @@ class StudentGroupViewSet(PanelViewSet):
 
 
 class ParentViewSet(PanelViewSet):
-    queryset = ParentProfile.objects.select_related("user").prefetch_related("children")
+    queryset = ParentProfile.objects.filter(is_showcase=False).select_related("user").prefetch_related("children")
     serializer_class = panel.ParentSerializer
     http_method_names = ["get", "post", "head", "options"]
 
@@ -283,7 +283,9 @@ class InviteViewSet(PanelViewSet):
 
     def create(self, request, *args, **kwargs):
         student_id = request.data.get("for_student")
-        student = StudentProfile.objects.filter(pk=student_id).first() if student_id else None
+        student = StudentProfile.objects.filter(
+            pk=student_id, is_showcase=False
+        ).first() if student_id else None
         if student_id and student is None:
             raise ValidationError({"for_student": "Ученик не найден."})
         invite = _domain_errors(

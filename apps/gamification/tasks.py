@@ -8,7 +8,9 @@ def generate_weekly_quests_all():
 
     from .services import generate_weekly_quests
 
-    for student in StudentProfile.objects.filter(user__is_active=True).iterator():
+    for student in StudentProfile.objects.filter(
+        user__is_active=True, is_showcase=False
+    ).iterator():
         generate_weekly_quests(student)
 
 

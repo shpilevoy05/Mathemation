@@ -457,8 +457,10 @@ class StudentCabinetTests(TestCase):
 
     def test_every_student_page_redirects_anonymous_user(self):
         self.client.logout()
+        landing = self.client.get(reverse("dashboard"))
+        self.assertEqual(landing.status_code, 200)
+        self.assertTemplateUsed(landing, "landing.html")
         urls = [
-            reverse("dashboard"),
             reverse("knowledge_map"),
             reverse("knowledge_node", args=[self.node.id]),
             reverse("track"),

@@ -200,8 +200,23 @@ def _account_group() -> NavGroup:
     ])
 
 
-def nav_groups(user) -> list[NavGroup]:
+def nav_groups(user, demo_role=None, demo_routes=None) -> list[NavGroup]:
     """Разделы рельса для роли. Сотрудник видит своё, ученик — своё."""
+    if demo_role:
+        groups = _parent_groups() if demo_role == "parent" else _student_groups()
+        routes = demo_routes or {}
+        filtered = []
+        for group in groups:
+            items = []
+            for item in group.items:
+                if item.url not in routes:
+                    continue
+                items.append(NavItem(
+                    item.label, routes[item.url], item.icon, item.routes, item.short_label
+                ))
+            if items:
+                filtered.append(NavGroup(group.title, group.icon, items))
+        return filtered
     if not getattr(user, "is_authenticated", False):
         return []
     staff = _staff_groups(user)

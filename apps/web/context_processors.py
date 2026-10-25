@@ -9,7 +9,9 @@ from apps.economy.services import cosmetic_codes
 
 
 def cosmetics(request):
-    student = getattr(getattr(request, "user", None), "student_profile", None)
+    student = getattr(request, "chrome_student", None) or getattr(
+        getattr(request, "user", None), "student_profile", None
+    )
     if student is None:
         return {"ui_theme": "", "ui_avatar": "", "ui_frame": ""}
 
@@ -27,7 +29,11 @@ def access(request):
     Пока гейт выключен, блока нет вовсе: показывать «доступ открыт» там, где он
     открыт всем и всегда, — шум.
     """
-    student = getattr(getattr(request, "user", None), "student_profile", None)
+    student = getattr(request, "chrome_student", None) or getattr(
+        getattr(request, "user", None), "student_profile", None
+    )
+    if getattr(request, "demo", None):
+        return {"access_state": None}
     if student is None or not is_enforced():
         return {"access_state": None}
     return {"access_state": subscription_state(student)}
@@ -43,8 +49,36 @@ def navigation(request):
 
     match = getattr(request, "resolver_match", None)
     route = match.url_name if match else ""
-    groups = nav_groups(getattr(request, "user", None))
+    route = {
+        "demo_dashboard": "dashboard",
+        "demo_map": "knowledge_map",
+        "demo_track": "track",
+        "demo_forecast": "forecast",
+        "demo_schedule": "schedule",
+        "demo_practice": "practice_backlog",
+        "demo_daily": "daily_challenge",
+        "demo_diagnostics": "diagnostics",
+        "demo_mocks": "mocks",
+        "demo_mock_result": "mock_result",
+        "demo_arena": "arena",
+        "demo_leagues": "leagues",
+        "demo_shop": "shop",
+        "demo_parent": "parent_dashboard",
+    }.get(route, route)
+    demo = getattr(request, "demo", None)
+    groups = nav_groups(
+        getattr(request, "user", None),
+        demo_role=demo.get("role") if demo else None,
+        demo_routes=demo.get("routes") if demo else None,
+    )
+    student = getattr(request, "chrome_student", None) or getattr(
+        getattr(request, "user", None), "student_profile", None
+    )
     return {
+        "chrome_student": student,
+        "show_chrome": bool(
+            demo or getattr(getattr(request, "user", None), "is_authenticated", False)
+        ),
         "nav_groups": [
             {
                 "title": group.title,

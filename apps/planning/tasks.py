@@ -27,7 +27,7 @@ def refresh_plans():
     )
     processed = 0
     for student in StudentProfile.objects.filter(
-        pk__in=list(student_ids), user__is_active=True
+        pk__in=list(student_ids), user__is_active=True, is_showcase=False
     ):
         try:
             carry_over_overdue(student)

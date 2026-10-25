@@ -111,7 +111,11 @@ def start_mock(student, exam: MockExam) -> MockExamResult:
 
 def next_uncompleted_variant(student) -> MockExam | None:
     return (
-        MockExam.objects.filter(kind=MockExam.Kind.PART1_VARIANT, is_active=True)
+        MockExam.objects.filter(
+            kind=MockExam.Kind.PART1_VARIANT,
+            is_active=True,
+            is_showcase=False,
+        )
         .exclude(results__student=student, results__status=MockExamResult.Status.COMPLETED)
         .order_by("id")
         .first()

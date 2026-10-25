@@ -50,6 +50,7 @@ class TwoFactorDevice(models.Model):
 
 class StudentProfile(models.Model):
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name="student_profile")
+    is_showcase = models.BooleanField(default=False, db_index=True)
     target_score = models.PositiveSmallIntegerField(default=80)
     exam_date = models.DateField(null=True, blank=True)
     # Filled from the entry diagnostic; None until diagnostics are completed.
@@ -69,6 +70,7 @@ class StudentProfile(models.Model):
 
 class ParentProfile(models.Model):
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name="parent_profile")
+    is_showcase = models.BooleanField(default=False, db_index=True)
     children = models.ManyToManyField(StudentProfile, related_name="parents", blank=True)
 
     def __str__(self):

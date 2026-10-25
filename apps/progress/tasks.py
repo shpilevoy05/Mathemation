@@ -8,7 +8,7 @@ def generate_weekly_parent_reports():
 
     from .services import build_parent_report
 
-    for student in StudentProfile.objects.all():
+    for student in StudentProfile.objects.filter(is_showcase=False):
         build_parent_report(student)
 
 
@@ -29,7 +29,9 @@ def detect_inactivity(days: int | None = None):
 
     days = days or settings.INACTIVITY_REBUILD_DAYS
     cutoff = timezone.now() - timedelta(days=days)
-    for student in StudentProfile.objects.exclude(attempts__created_at__gte=cutoff):
+    for student in StudentProfile.objects.filter(is_showcase=False).exclude(
+        attempts__created_at__gte=cutoff
+    ):
         plan = get_active_plan(student)
         if plan is None or plan.created_at >= cutoff:
             continue

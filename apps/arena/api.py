@@ -425,7 +425,8 @@ class FriendRequestView(views.APIView):
         serializer = FriendRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         other = StudentProfile.objects.filter(
-            user__username__iexact=serializer.validated_data["username"].strip()
+            user__username__iexact=serializer.validated_data["username"].strip(),
+            is_showcase=False,
         ).select_related("user").first()
         if other is None:
             # Один и тот же ответ на «нет такого» и «это не ученик»: перебор

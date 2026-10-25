@@ -14,6 +14,7 @@ class MockExam(models.Model):
     # Таймер в формате ЕГЭ (3 ч 55 мин).
     duration_minutes = models.PositiveSmallIntegerField(default=235)
     is_active = models.BooleanField(default=True)
+    is_showcase = models.BooleanField(default=False)
 
     def __str__(self):
         return self.title

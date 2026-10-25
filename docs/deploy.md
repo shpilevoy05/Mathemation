@@ -487,3 +487,8 @@ docker compose -f infra/production/docker-compose.yml --env-file .env.production
 Локальная разработка при этом не меняется: `gunicorn` лежит в отдельном
 `requirements-production.txt` и на Windows не ставится, `scripts\test.ps1`
 работает как раньше.
+# After deploy
+
+Run `manage.py refresh_showcase` after migrations so the public demo is built
+from the current 2027 graph and WBS task bank. Celery beat refreshes it daily
+at 03:40 server time.

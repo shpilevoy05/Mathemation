@@ -116,6 +116,7 @@ INSTALLED_APPS = [
     "apps.events",
     "apps.arena",
     "apps.studio",
+    "apps.showcase",
     "apps.web",
 ]
 
@@ -261,6 +262,7 @@ REST_FRAMEWORK = {
         "purchase": os.environ.get("THROTTLE_PURCHASE") or "30/hour",
         "upload": os.environ.get("THROTTLE_UPLOAD") or "40/hour",
         "feedback": os.environ.get("THROTTLE_FEEDBACK") or "10/hour",
+        "demo_check": os.environ.get("THROTTLE_DEMO_CHECK") or "20/min",
         # Партия в арене живая: экран опрашивает состояние каждые пару секунд,
         # иначе счёт соперника и его ход приходят с опозданием. Общий лимит
         # пользователя под это не рассчитан, поэтому у арены свои два.
@@ -613,6 +615,10 @@ PLAN_CHANGE_LOG_DEDUP_HOURS = 24
 from celery.schedules import crontab  # noqa: E402
 
 CELERY_BEAT_SCHEDULE = {
+    "refresh-showcase-daily": {
+        "task": "apps.showcase.tasks.refresh_showcase_daily",
+        "schedule": crontab(hour=3, minute=40),
+    },
     "social-agent-plan-week": {
         "task": "apps.social_agent.tasks.plan_week_task",
         "schedule": crontab(day_of_week="sun", hour=20, minute=0),
@@ -684,6 +690,10 @@ INVITE_MAX_ATTEMPTS = int(os.environ.get("INVITE_MAX_ATTEMPTS") or 20)
 INVITE_BLOCK_SECONDS = int(os.environ.get("INVITE_BLOCK_SECONDS") or 60 * 60)
 PASSWORD_RESET_MAX_ATTEMPTS = int(os.environ.get("PASSWORD_RESET_MAX_ATTEMPTS") or 5)
 PASSWORD_RESET_BLOCK_SECONDS = int(os.environ.get("PASSWORD_RESET_BLOCK_SECONDS") or 60 * 60)
+OPEN_SIGNUP_ENABLED = _env_bool("OPEN_SIGNUP_ENABLED", default=True)
+SIGNUP_MAX_FAILURES = int(os.environ.get("SIGNUP_MAX_FAILURES") or 20)
+SIGNUP_MAX_SUCCESSES = int(os.environ.get("SIGNUP_MAX_SUCCESSES") or 5)
+SIGNUP_WINDOW_SECONDS = int(os.environ.get("SIGNUP_WINDOW_SECONDS") or 60 * 60)
 
 # Значения зависят от режима; логика и её тесты — в config/security.py.
 SECURE_HTTPS_BEHIND_PROXY = _env_bool("DJANGO_BEHIND_PROXY", default=True)

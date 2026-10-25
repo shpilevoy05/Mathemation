@@ -107,6 +107,7 @@ def _candidates(ticket: MatchmakingTicket):
             question_count=ticket.question_count,
         )
         .exclude(student=ticket.student)
+        .exclude(student__is_showcase=True)
         .exclude(pk=ticket.pk)
         .select_related("student__user")
     )
