@@ -17,6 +17,7 @@
   {% comment %}demo.js идёт раньше app.js: он должен перехватить запись и окна до того, как кабинет их запустит.{% endcomment %}
   {% if demo.active %}<script src="{% asset 'js/demo.js' %}" defer></script>{% endif %}
   <script src="{% asset 'js/app.js' %}" defer></script>
+  {% block extra_head %}{% endblock %}
 </head>
 <body{% if not show_chrome or hide_nav %} class="no-rail"{% endif %}>
   {% include "partials/icons.html" %}

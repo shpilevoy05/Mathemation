@@ -1,4 +1,5 @@
 """Exam-profile adapters shared by forecast and planning."""
+from datetime import date
 from dataclasses import dataclass
 from typing import Iterable
 
@@ -10,6 +11,22 @@ from apps.engine.dto import TaskWeight
 from .models import ExamProfile
 
 
+MONTH_WORDS = {
+    1: "один",
+    2: "два",
+    3: "три",
+    4: "четыре",
+    5: "пять",
+    6: "шесть",
+    7: "семь",
+    8: "восемь",
+    9: "девять",
+    10: "десять",
+    11: "одиннадцать",
+    12: "двенадцать",
+}
+
+
 @dataclass(frozen=True, slots=True)
 class TaskWeightSet:
     weights: list[TaskWeight]
@@ -18,6 +35,36 @@ class TaskWeightSet:
 
 def active_exam_profile() -> ExamProfile | None:
     return ExamProfile.active()
+
+
+def default_exam_date(profile: ExamProfile | None = None) -> date | None:
+    """Return the shared planner/forecast fallback date for an exam year."""
+    profile = profile if profile is not None else active_exam_profile()
+    return date(profile.year, 6, 1) if profile is not None else None
+
+
+def exam_countdown(on_date: date | None = None, profile: ExamProfile | None = None) -> dict:
+    """Whole calendar months and a Russian phrase for the public landing."""
+    from django.utils import timezone
+
+    from apps.grammar import ru_plural
+
+    today = on_date or timezone.localdate()
+    exam_date = default_exam_date(profile)
+    if exam_date is None or exam_date <= today:
+        return {"months": 0, "phrase": "меньше месяца"}
+
+    months = (exam_date.year - today.year) * 12 + exam_date.month - today.month
+    if exam_date.day < today.day:
+        months -= 1
+    if months <= 0:
+        return {"months": 0, "phrase": "меньше месяца"}
+
+    noun = ru_plural(months, "месяц", "месяца", "месяцев")
+    if months == 1:
+        return {"months": months, "phrase": noun}
+    number = MONTH_WORDS.get(months, str(months))
+    return {"months": months, "phrase": f"{number} {noun}"}
 
 
 def max_primary_score(profile: ExamProfile | None = None) -> float:

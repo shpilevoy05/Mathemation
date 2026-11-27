@@ -38,6 +38,9 @@ Redis — управляемые сервисы облака. Своего Postg
 `BILLING_WEBHOOK_SECRET`. Проверки живут в `config/security.py` и падают на
 старте, а не в момент первой ошибки.
 
+`PUBLIC_SITE_URL=https://matemacia.ru` задаёт публичную схему и домен для
+canonical URL, Open Graph, `robots.txt` и `sitemap.xml` за nginx.
+
 ### Почта
 
 В разработке при `DJANGO_DEBUG=1` по умолчанию используется консольный

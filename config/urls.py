@@ -80,6 +80,7 @@ from apps.progress.api import (
     ProgressView,
 )
 from apps.web import views as web_views
+from apps.web import seo as web_seo
 from apps.showcase import views as showcase_views
 from apps.legal import views as legal_views
 from apps.legal.api import FeedbackView
@@ -175,6 +176,8 @@ from apps.adminpanel.urls import api_urls as panel_api_urls, page_urls as panel_
 urlpatterns = [
     path("healthz", healthz, name="healthz"),
     path("readyz", readyz, name="readyz"),
+    path("robots.txt", web_seo.robots_txt, name="robots"),
+    path("sitemap.xml", web_seo.sitemap_xml, name="sitemap"),
     path("admin/", admin.site.urls),
     path("api/admin/", include(panel_api_urls)),
     path("panel/", include(panel_page_urls)),

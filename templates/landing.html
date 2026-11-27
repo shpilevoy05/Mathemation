@@ -1,165 +1,181 @@
 {% extends "base.html" %}
-{% block title %}Матемация — подготовка к профильному ЕГЭ по математике{% endblock %}
+{% load static assets %}
+{% block title %}Подготовка к профильному ЕГЭ по математике по личному плану — Матемация{% endblock %}
+{% block extra_head %}
+  <meta name="description" content="Диагностика навыков, план под ваши часы до дня ЕГЭ и честный прогноз балла каждую неделю. Посмотрите демо без регистрации, 7 дней бесплатно.">
+  {% if canonical_url %}<link rel="canonical" href="{{ canonical_url }}">{% endif %}
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Подготовка к профильному ЕГЭ по математике по личному плану — Матемация">
+  <meta property="og:description" content="Диагностика навыков, план под ваши часы до дня ЕГЭ и честный прогноз балла каждую неделю.">
+  {% if og_image_url %}<meta property="og:image" content="{{ og_image_url }}">{% endif %}
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="{% asset 'css/landing.css' %}">
+  <script src="{% asset 'js/landing.js' %}" defer></script>
+  <script type="application/ld+json">
+  {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [
+    {"@type": "Question", "name": "Подойдёт ли в 10 классе?", "acceptedAnswer": {"@type": "Answer", "text": "Да. Чем раньше старт, тем больше часов в запасе и тем выше потолок прогноза."}},
+    {"@type": "Question", "name": "Сколько нужно заниматься?", "acceptedAnswer": {"@type": "Answer", "text": "Сколько выберете: от 4 часов в неделю. Прогноз сразу покажет, к чему приведёт этот темп."}},
+    {"@type": "Question", "name": "Чем это отличается от репетитора?", "acceptedAnswer": {"@type": "Answer", "text": "Репетитор объясняет, а Матемация планирует и следит за темпом каждый день. Их удобно совмещать."}},
+    {"@type": "Question", "name": "У нас уже есть репетитор. Зачем ещё что-то?", "acceptedAnswer": {"@type": "Answer", "text": "Репетитор увидит карту навыков и не будет тратить урок на поиск слабых мест, а между уроками ученик занимается по плану."}},
+    {"@type": "Question", "name": "Есть ли вторая часть?", "acceptedAnswer": {"@type": "Answer", "text": "Да. Решения второй части фотографируются и проверяются экспертом по критериям ЕГЭ."}},
+    {"@type": "Question", "name": "Прогноз — это гарантия балла?", "acceptedAnswer": {"@type": "Answer", "text": "Нет. Это оценка при текущем темпе по ответам самого ученика, интервалом. Чем больше решено, тем она точнее."}},
+    {"@type": "Question", "name": "Как понять, подходит ли нам?", "acceptedAnswer": {"@type": "Answer", "text": "Откройте демо: кабинет ученицы Ани и отчёт её мамы, без регистрации. Потом первые 7 дней бесплатно."}},
+    {"@type": "Question", "name": "Сколько стоит и как отменить?", "acceptedAnswer": {"@type": "Answer", "text": "Цены на странице тарифов. Первые 7 дней бесплатно, карта не нужна, отменить можно в любой момент в настройках."}}
+  ]}
+  </script>
+{% endblock %}
 {% block main_class %}landing-shell{% endblock %}
 {% block content %}
-<div class="landing">
-  <section class="landing-hero" aria-labelledby="landing-title">
-    <header class="landing-top">
-      <a class="landing-brand" href="/" aria-label="Матемация">{% include "partials/logo.html" with size="sm" %}</a>
-      <nav class="landing-links" aria-label="Разделы лендинга">
-        <a href="#how">Как это работает</a>
-        <a href="#parents">Родителям</a>
-        <a href="{% url 'pricing' %}">Тарифы</a>
-      </nav>
-      <div class="landing-top-actions">
-        <a class="landing-login" href="{{ login_url }}">Войти</a>
-        <a class="button button-small landing-top-cta" href="{{ demo_urls.student }}">Демо</a>
-      </div>
-    </header>
-    <p class="landing-eyebrow">Профильная математика · ЕГЭ 2027</p>
-    <h1 id="landing-title">Готовься к ЕГЭ по плану, который знает, что ты уже умеешь</h1>
-    <p class="landing-lead">Матемация проверяет навыки всего экзамена, строит личный план до дня ЕГЭ и каждый день показывает, что решать сегодня — и на сколько баллов ты идёшь при текущем темпе.</p>
-    <div class="landing-actions">
-      <a class="button button-primary landing-cta" href="{{ demo_urls.student }}">Посмотреть платформу изнутри</a>
-      <a class="button landing-ghost" href="{{ demo_urls.parent }}">Я родитель — показать отчёт</a>
+<div class="lp v-ours">
+<a class="skip" href="#lp-main">К содержанию</a>
+<header class="nav">
+  <a class="nav-logo" href="/" aria-label="Матемация">{% include "partials/logo.html" with size="sm" %}</a>
+  <nav class="nav-links" aria-label="Разделы">
+    <a href="#how">Как это работает</a><a href="#faq">Вопросы</a><a href="{{ pricing_url|default:'/pricing/' }}">Тарифы</a>
+  </nav>
+  <a class="nav-login" href="{{ login_url }}">Войти</a>
+  <a class="btn btn-sm btn-primary" href="{{ demo_urls.student }}">Открыть демо</a>
+  <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="lp-menu" aria-label="Меню"><span></span><span></span></button>
+</header>
+<div class="menu" id="lp-menu" hidden>
+  <a href="#how">Как это работает</a><a href="#faq">Вопросы</a><a href="{{ pricing_url|default:'/pricing/' }}">Тарифы</a><a href="{{ login_url }}">Войти</a>
+  <a class="btn btn-primary" href="{{ demo_urls.student }}">Открыть демо</a>
+</div>
+
+<div id="lp-main">
+<section class="lp-hero" aria-labelledby="lp-title">
+  <div class="wrap hero-in">
+    <div class="hero-copy">
+      <h1 id="lp-title" class="hero-title">До экзамена {{ exam_countdown.phrase|default:"восемь месяцев" }}.<br>Мы расписали их по&nbsp;часам.</h1>
+      <p class="hero-sub">Матемация проверяет навыки профильной математики, строит план под ваши часы до&nbsp;дня ЕГЭ и&nbsp;каждую неделю показывает родителю, успевает ли ученик к&nbsp;цели.</p>
+      <div class="hero-cta"><a class="btn btn-lg btn-primary" href="{{ demo_urls.student }}">Открыть демо без регистрации</a></div>
+      <p class="hero-proof"><svg class="ico" aria-hidden="true"><use href="#i-check"></use></svg>260+ навыков ЕГЭ · 512 задач от методиста · 7 дней бесплатно</p>
     </div>
-    <p class="landing-note">Без регистрации. Вы увидите кабинет ученицы Ани из 11 класса — с подсказками по каждому разделу.</p>
+    <div class="hero-visual">{% include "partials/landing/chart.html" %}<p class="tag-ex">Пример: траектория ученицы Ани, цель 80</p></div>
+  </div>
+</section>
 
-    <div class="landing-shot" aria-hidden="true">
-      <div class="shot-bar"><i></i><i></i><i></i><span>matemacia.ru</span></div>
-      <div class="shot-body">
-        <div class="shot-card shot-forecast">
-          <p class="shot-label">Прогноз при текущем темпе</p>
-          <div class="shot-score"><b>68</b><span>→ цель 80</span></div>
-          <div class="shot-range"><span class="shot-range-fill"></span><span class="shot-range-target"></span></div>
-          <p class="shot-sub">До цели 12 баллов · ≈ 11 занятий при текущем темпе</p>
-        </div>
-        <div class="shot-card shot-plan">
-          <p class="shot-label">План на сегодня</p>
-          <ul>
-            <li class="is-done"><span class="shot-check"><svg><use href="#i-check"></use></svg></span>Повтор: логарифмы по определению</li>
-            <li><span class="shot-check"></span>Практика: уравнения с модулем</li>
-            <li><span class="shot-check"></span>Урок: вероятность через противоположное событие</li>
-          </ul>
-        </div>
-        <div class="shot-card shot-map">
-          <p class="shot-label">Карта навыков</p>
-          <div class="shot-dots">
-            {% for state in "mmmmpmpdmpppdlllpmplll" %}<i class="s-{{ state }}"></i>{% endfor %}
-          </div>
-          <p class="shot-sub"><span class="shot-key s-m"></span>освоено <span class="shot-key s-p"></span>в работе <span class="shot-key s-d"></span>подзабылось</p>
-        </div>
-      </div>
+<section class="sec problem reveal" aria-labelledby="lp-problem">
+  <div class="wrap">
+    <h2 id="lp-problem" class="sec-title">Сейчас подготовка — это задачник и надежда</h2>
+    <div class="pr-grid">
+      <div class="pr-col pr-before"><p class="pr-k">Как обычно</p><ul>
+        <li>Решают «всё подряд» и не знают, что важнее</li>
+        <li>Пропуск недели — и план развалился</li>
+        <li>Родитель узнаёт о проблеме на пробнике в апреле</li></ul></div>
+      <div class="pr-col pr-after"><p class="pr-k">С Матемацией</p><ul>
+        <li>Первыми идут темы, на которых держатся остальные</li>
+        <li>Пропущенное расходится по неделе в пределах ваших часов</li>
+        <li>Прогноз и вывод «успевает или нет» — каждую неделю</li></ul></div>
     </div>
-  </section>
+  </div>
+</section>
 
-  <section class="landing-section" id="how" aria-labelledby="how-title">
-    <p class="landing-eyebrow landing-eyebrow--ink">Как это работает</p>
-    <h2 id="how-title">Четыре шага вместо «решай всё подряд»</h2>
-    <ol class="landing-steps">
-      <li>
-        <span class="step-num">1</span>
-        <h3>Входная диагностика</h3>
-        <p>38 задач первой части проверяют навыки всего экзамена. До трёх часов, можно прерваться и продолжить.</p>
-        <a href="{{ demo_urls.student }}diagnostics/">Как выглядит диагностика</a>
-      </li>
-      <li>
-        <span class="step-num">2</span>
-        <h3>Карта навыков</h3>
-        <p>Больше 260 навыков ЕГЭ и связи между ними. Видно не только где ошибки, но и что мешает их исправить.</p>
-        <a href="{{ demo_urls.student }}map/">Открыть карту Ани</a>
-      </li>
-      <li>
-        <span class="step-num">3</span>
-        <h3>План до экзамена</h3>
-        <p>Каждый день — короткий список: уроки, практика, повторы. Пропустил день — план перестроится, а не накопится.</p>
-        <a href="{{ demo_urls.student }}track/">Посмотреть дорожку</a>
-      </li>
-      <li>
-        <span class="step-num">4</span>
-        <h3>Прогноз балла</h3>
-        <p>Честный интервал при текущем темпе и потолок, если заниматься больше. Меняете часы в неделю — меняется прогноз.</p>
-        <a href="{{ demo_urls.student }}forecast/">Покрутить прогноз</a>
-      </li>
-    </ol>
-  </section>
+<section class="tagline" aria-label="Слоган">
+  <p class="tg"><span class="tw">Для</span> <span class="tw">тех,</span> <span class="tw">кто</span><br><span class="tw">ценит</span> <span class="tw">время</span> <span class="tw">и</span> <span class="tw">деньги</span></p>
+</section>
 
-  <section class="landing-section landing-features" aria-label="Возможности">
-    <article class="feature-row">
-      <div class="feature-copy">
-        <p class="landing-eyebrow landing-eyebrow--ink">Ошибки не теряются</p>
-        <h2>Каждая ошибка возвращается вовремя</h2>
-        <p>Неверный ответ попадает в отработку, а освоенная тема — в расписание повторов. Тема, которая начала забываться, сама появится в плане раньше, чем подведёт на экзамене.</p>
-        <a class="feature-link" href="{{ demo_urls.student }}practice/">Отработка в демо</a>
-      </div>
-      <div class="feature-art feature-art--repeat" aria-hidden="true">
-        <div class="art-pill s-d">Подзабылось · квадратные неравенства</div>
-        <div class="art-pill s-p">Отработка · 3 задачи</div>
-        <div class="art-pill s-m">Освоено · повтор через 14 дней</div>
-      </div>
-    </article>
-    <article class="feature-row feature-row--flip">
-      <div class="feature-copy">
-        <p class="landing-eyebrow landing-eyebrow--ink">Вторая часть</p>
-        <h2>Пробники и проверка развёрнутых решений</h2>
-        <p>Пробник в формате ЕГЭ с таймером. Решения второй части фотографируешь и отправляешь — эксперт ставит баллы по критериям и отмечает, на каком шаге решение сломалось.</p>
-        <a class="feature-link" href="{{ demo_urls.student }}mocks/result/">Результат пробника Ани</a>
-      </div>
-      <div class="feature-art feature-art--mock" aria-hidden="true">
-        <div class="art-row"><span>Часть 1</span><b>11 / 12</b></div>
-        <div class="art-row"><span>№13 · уравнение</span><b>2 / 2</b></div>
-        <div class="art-row"><span>№15 · неравенство</span><b>1 / 2</b></div>
-        <div class="art-row art-row--total"><span>Итого</span><b>74 балла</b></div>
-      </div>
-    </article>
-    <article class="feature-row">
-      <div class="feature-copy">
-        <p class="landing-eyebrow landing-eyebrow--ink">Чтобы не бросить</p>
-        <h2>Серия, лиги и арена с друзьями</h2>
-        <p>Ежедневная серия, лига на месяц и короткие партии против друга или бота — на тех же задачах, что и в тренировке. Монеты тратятся на оформление, а не на ответы.</p>
-        <a class="feature-link" href="{{ demo_urls.student }}arena/">Арена в демо</a>
-      </div>
-      <div class="feature-art feature-art--streak" aria-hidden="true">
-        <svg class="art-flame"><use href="#i-flame"></use></svg>
-        <b>12 дней подряд</b>
-        <span>серия Ани</span>
-      </div>
-    </article>
-  </section>
-
-  <section class="landing-section landing-parents" id="parents" aria-labelledby="parents-title">
-    <div class="parents-copy">
-      <p class="landing-eyebrow">Родителям</p>
-      <h2 id="parents-title">Раз в неделю — понятный ответ: успевает ли ребёнок к цели</h2>
-      <p>Без журнала оценок и без слежки за каждой задачей. Отчёт показывает прогноз при текущем темпе, что сделано за неделю, что мешает и сколько занятий осталось до цели.</p>
-      <a class="button landing-ghost" href="{{ demo_urls.parent }}">Открыть отчёт мамы Ани</a>
-    </div>
-    <ul class="parents-points">
-      <li><svg aria-hidden="true"><use href="#i-target"></use></svg><span><b>Успевает ли к цели</b>прогноз и запас по времени</span></li>
-      <li><svg aria-hidden="true"><use href="#i-checklist"></use></svg><span><b>Что сделано</b>занятия, темы, пробники за неделю</span></li>
-      <li><svg aria-hidden="true"><use href="#i-bulb"></use></svg><span><b>Что мешает</b>темы, которые тормозят остальные</span></li>
+<section class="sec reveal" aria-labelledby="lp-benefits">
+  <div class="wrap ben">
+    <h2 id="lp-benefits" class="sec-title">Что вы получаете</h2>
+    <ul class="ben-list">
+      <li><svg class="ico" aria-hidden="true"><use href="#i-target"></use></svg><div><b>Понятно, успевает ли ребёнок</b><p>Прогноз балла каждую неделю, интервалом и при текущем темпе, а не обещанием.</p></div></li>
+      <li><svg class="ico" aria-hidden="true"><use href="#i-clock"></use></svg><div><b>Занятия на 40–70 минут в день</b><p>План помещается в выбранные вами часы и сам перестраивается после пропуска.</p></div></li>
+      <li><svg class="ico" aria-hidden="true"><use href="#i-repeat"></use></svg><div><b>Ошибки возвращаются вовремя</b><p>Каждая ошибка приходит на повтор через 1, 3, 7 и 30 дней, уже на похожей задаче.</p></div></li>
+      <li><svg class="ico" aria-hidden="true"><use href="#i-send"></use></svg><div><b>Родителю — одно предложение в неделю</b><p>Успевает или нет, что сделано и что мешает. Без журнала и слежки за каждой задачей.</p></div></li>
     </ul>
-  </section>
+  </div>
+</section>
 
-  <section class="landing-section landing-honest" aria-labelledby="honest-title">
-    <h2 id="honest-title">Честно о прогнозе</h2>
-    <p>Прогноз — не обещание балла. Это оценка при текущем темпе по вашим же ответам: интервал, а не одна цифра. Чем больше решено, тем он точнее. Мы показываем и то, что идёт хуже, — иначе план не поможет.</p>
-  </section>
+<section class="vc" id="how" aria-labelledby="lp-how">
+  <div class="vc-side">
+    <h2 id="lp-how" class="sec-title">Как это работает</h2>
+    <p class="vc-count"><b>01</b> / 05</p>
+    <ol class="vc-steps">
+      <li><button type="button" data-go="0"><span>Сегодня</span>Входная диагностика</button></li>
+      <li><button type="button" data-go="1"><span>Первая неделя</span>Карта навыков</button></li>
+      <li><button type="button" data-go="2"><span>Каждый день</span>План на ваши часы</button></li>
+      <li><button type="button" data-go="3"><span>Каждую неделю</span>Отчёт родителю</button></li>
+      <li><button type="button" data-go="4"><span>Июнь</span>Экзамен с понятным прогнозом</button></li>
+    </ol>
+    <p class="vc-hint">Листайте колесом, свайпом или стрелками</p>
+    <button class="vc-skip" type="button">Пропустить →</button>
+  </div>
+  <div class="vc-stage">
+    <article class="vc-card t1" aria-label="Шаг 1 из 5: входная диагностика">
+      <div class="vc-copy"><p class="vc-when">Сегодня</p><h3>Входная диагностика</h3><p>38 задач первой части проверяют навыки всего экзамена. До трёх часов, можно прерваться и вернуться.</p></div>
+      <div class="vc-art">{% include "partials/landing/art_diag.html" %}</div>
+    </article>
+    <article class="vc-card t2" aria-label="Шаг 2 из 5: карта навыков">
+      <div class="vc-copy"><p class="vc-when">Первая неделя</p><h3>Карта навыков</h3><p>260+ навыков и связи между ними. Видно не только где ошибки, но и что мешает их исправить.</p></div>
+      <div class="vc-art">{% include "partials/landing/art_map.html" %}</div>
+    </article>
+    <article class="vc-card t3" aria-label="Шаг 3 из 5: план на ваши часы">
+      <div class="vc-copy"><p class="vc-when">Каждый день</p><h3>План на ваши часы</h3><p>Неделя раскладывается по дневному бюджету. Пропустили день — пункты расходятся по оставшимся, а не наваливаются завтра.</p></div>
+      <div class="vc-art">{% include "partials/landing/art_plan.html" %}</div>
+    </article>
+    <article class="vc-card t4" aria-label="Шаг 4 из 5: отчёт родителю">
+      <div class="vc-copy"><p class="vc-when">Каждую неделю</p><h3>Отчёт родителю</h3><p>Одно предложение о главном — успевает ли ребёнок к цели — и что сделано за неделю.</p></div>
+      <div class="vc-art">{% include "partials/landing/art_report.html" %}</div>
+    </article>
+    <article class="vc-card t5" aria-label="Шаг 5 из 5: экзамен с понятным прогнозом">
+      <div class="vc-copy"><p class="vc-when">Июнь</p><h3>Экзамен с понятным прогнозом</h3><p>Прогноз — интервал по ответам самого ученика, а не обещание. Пробники с проверкой эксперта уточняют его по ходу года.</p></div>
+      <div class="vc-art">{% include "partials/landing/art_exam.html" %}</div>
+    </article>
+  </div>
+</section>
 
-  <section class="landing-final" aria-labelledby="final-title">
-    <h2 id="final-title">Посмотрите сами — это займёт пять минут</h2>
-    <p>Демо открывается без регистрации и проводит по каждому разделу. Понравится — регистрация займёт минуту.</p>
-    <div class="landing-actions">
-      <a class="button button-primary landing-cta" href="{{ demo_urls.student }}">Открыть демо</a>
-      <a class="button landing-ghost" href="{{ signup_url }}">Начать заниматься</a>
+{% comment %}
+ЗАГЛУШКИ. Отзывы выдуманы для макета по разовому разрешению владельца.
+До запуска заменить настоящими: выдуманные отзывы на рабочем сайте — недостоверная реклама.
+{% endcomment %}
+<section class="sec reveal" aria-labelledby="lp-reviews">
+  <div class="wrap">
+    <h2 id="lp-reviews" class="sec-title">Что говорят семьи</h2>
+    <div class="rv-grid">
+      <figure class="rv"><svg class="ico" aria-hidden="true"><use href="#i-chat"></use></svg><blockquote>Раньше я каждую неделю спрашивала сына, как подготовка, и слышала «нормально». Теперь в понедельник приходит отчёт, и видно, что при шести часах он идёт на 74.</blockquote><figcaption><b>Марина Ковалёва</b><span>мама одиннадцатиклассника, Екатеринбург</span></figcaption></figure>
+      <figure class="rv"><svg class="ico" aria-hidden="true"><use href="#i-chat"></use></svg><blockquote>Карта показала, что я валю логарифмы из‑за степеней. Две недели на степени, и неравенства наконец пошли.</blockquote><figcaption><b>Тимур Ахмедов</b><span>11 класс, Самара</span></figcaption></figure>
+      <figure class="rv"><svg class="ico" aria-hidden="true"><use href="#i-chat"></use></svg><blockquote>Репетитор у нас раз в неделю, а остальные дни закрывает план. Репетитор видит, какие темы просели, и не тратит урок на диагностику.</blockquote><figcaption><b>Елена Гусева</b><span>мама ученицы 10 класса, Новосибирск</span></figcaption></figure>
     </div>
-  </section>
+  </div>
+</section>
 
-  <footer class="landing-footer">
-    <span>© Матемация</span>
-    <a href="{% url 'legal_privacy' %}">Политика конфиденциальности</a>
-    <a href="{% url 'legal_terms' %}">Пользовательское соглашение</a>
-    <a href="{{ login_url }}">Вход</a>
-  </footer>
+<section class="sec reveal" id="faq" aria-labelledby="lp-faq">
+  <div class="wrap faq">
+    <h2 id="lp-faq" class="sec-title">Частые вопросы</h2>
+    <div class="faq-list">
+      <details><summary>Подойдёт ли в 10 классе?<svg class="ico" aria-hidden="true"><use href="#i-plus"></use></svg></summary><p>Да. Чем раньше старт, тем больше часов в запасе и тем выше потолок прогноза.</p></details>
+      <details><summary>Сколько нужно заниматься?<svg class="ico" aria-hidden="true"><use href="#i-plus"></use></svg></summary><p>Сколько выберете: от 4 часов в неделю. Прогноз сразу покажет, к чему приведёт этот темп.</p></details>
+      <details><summary>Чем это отличается от репетитора?<svg class="ico" aria-hidden="true"><use href="#i-plus"></use></svg></summary><p>Репетитор объясняет, а Матемация планирует и следит за темпом каждый день. Их удобно совмещать.</p></details>
+      <details><summary>У нас уже есть репетитор. Зачем ещё что-то?<svg class="ico" aria-hidden="true"><use href="#i-plus"></use></svg></summary><p>Репетитор увидит карту навыков и не будет тратить урок на поиск слабых мест, а между уроками ученик занимается по плану.</p></details>
+      <details><summary>Есть ли вторая часть?<svg class="ico" aria-hidden="true"><use href="#i-plus"></use></svg></summary><p>Да. Решения второй части фотографируются и проверяются экспертом по критериям ЕГЭ.</p></details>
+      <details><summary>Прогноз — это гарантия балла?<svg class="ico" aria-hidden="true"><use href="#i-plus"></use></svg></summary><p>Нет. Это оценка при текущем темпе по ответам самого ученика, интервалом. Чем больше решено, тем она точнее.</p></details>
+      <details><summary>Как понять, подходит ли нам?<svg class="ico" aria-hidden="true"><use href="#i-plus"></use></svg></summary><p>Откройте <a href="{{ demo_urls.student }}">демо</a>: кабинет ученицы Ани и отчёт её мамы, без регистрации. Потом первые 7 дней бесплатно.</p></details>
+      <details><summary>Сколько стоит и как отменить?<svg class="ico" aria-hidden="true"><use href="#i-plus"></use></svg></summary><p>Цены на <a href="{{ pricing_url|default:'/pricing/' }}">странице тарифов</a>. Первые 7 дней бесплатно, карта не нужна, отменить можно в любой момент в настройках.</p></details>
+    </div>
+  </div>
+</section>
+
+<section class="final reveal" aria-labelledby="lp-final">
+  <div class="wrap final-in">
+    <h2 id="lp-final">Посмотрите путь Ани, а&nbsp;потом начните свой</h2>
+    <p>Демо открывается без регистрации и проводит по каждому разделу.</p>
+    <div class="final-cta"><a class="btn btn-lg btn-primary" href="{{ signup_url }}">Начать заниматься: 7 дней бесплатно</a><a class="btn btn-lg btn-ghost" href="{{ demo_urls.student }}">Открыть демо</a></div>
+    <ul class="risk">
+      <li><svg class="ico" aria-hidden="true"><use href="#i-check"></use></svg>7 дней бесплатно</li>
+      <li><svg class="ico" aria-hidden="true"><use href="#i-check"></use></svg>без банковской карты</li>
+      <li><svg class="ico" aria-hidden="true"><use href="#i-check"></use></svg>отмена в любой момент</li>
+    </ul>
+  </div>
+</section>
+</div>
+
+<footer class="foot wrap">
+  <span>© Матемация</span>
+  <a href="{% url 'legal_privacy' %}">Политика конфиденциальности</a>
+  <a href="{% url 'legal_terms' %}">Пользовательское соглашение</a>
+  <a href="{{ telegram_url|default:'https://t.me/matemationege' }}">Telegram-канал</a>
+  <a href="{{ login_url }}">Войти</a>
+</footer>
 </div>
 {% endblock %}

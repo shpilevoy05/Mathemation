@@ -4,14 +4,18 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.shortcuts import redirect, render
 from django.urls import reverse
+from django.templatetags.static import static
 
 from apps.billing.access import Feature
 from apps.billing.gate import require_feature
+from apps.exams.services import exam_countdown
 
 from apps.practice.models import Attempt
+from apps.showcase.services import cached_showcase_render
 
 from . import services
 from .permissions import is_expert, is_methodist, is_smm
+from .seo import public_url
 
 
 def _render_student_page(request, template_name, context_factory, *args, **kwargs):
@@ -24,11 +28,20 @@ def _render_student_page(request, template_name, context_factory, *args, **kwarg
 
 def dashboard(request):
     if not request.user.is_authenticated:
-        return render(request, "landing.html", {
-            "demo_urls": {"student": "/demo/", "parent": "/demo/parent/"},
-            "signup_url": reverse("signup"),
-            "login_url": reverse("login"),
-        })
+        return cached_showcase_render(
+            request,
+            "landing.html",
+            {
+                "demo_urls": {"student": "/demo/", "parent": "/demo/parent/"},
+                "signup_url": reverse("signup"),
+                "login_url": reverse("login"),
+                "pricing_url": reverse("pricing"),
+                "telegram_url": "https://t.me/matemationege",
+                "canonical_url": public_url(request, "/"),
+                "og_image_url": public_url(request, static("img/og-landing.png")),
+                "exam_countdown": exam_countdown(),
+            },
+        )
     if is_smm(request.user) and not (
         is_methodist(request.user) or is_expert(request.user)
     ):
