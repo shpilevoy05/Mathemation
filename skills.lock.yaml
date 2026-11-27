@@ -85,6 +85,14 @@ skills:
     vendor_dir: vercel
     enabled_for: [claude, codex]
 
+  - name: elayadesign-landing       # landing-page-design (лендинги; визуальные правила уступают matemacia-design-system)
+    repository: elayadesign/ai-design-skills
+    commit: "a2735a3eaf092eaaffb6dc17df25de33ef3bd048"
+    reviewed_at: "2026-10-26"
+    audit: "чисто; один SKILL.md без скриптов и сетевых вызовов, MIT; визуальные правила конфликтуют с дизайн-системой проекта — при конфликте действует приоритет из AGENTS.md"
+    vendor_dir: elayadesign
+    enabled_for: [claude, codex]
+
 not_found:                          # из целевого документа, репозитории не существуют/не найдены
   - gstack (plan-eng-review, investigate, review, qa)  # подключать только после аудита, источник не найден
   - TestMu testing pack (Playwright/API/pytest/Vitest/Detox/SmartUI)
