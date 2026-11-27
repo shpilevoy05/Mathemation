@@ -4,7 +4,8 @@ from unittest.mock import patch
 from django.conf import settings
 from django.core.cache import cache
 from django.core.management import call_command
-from django.test import Client, TestCase
+from django.core.management.base import CommandError
+from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -26,7 +27,13 @@ from apps.practice.models import Attempt, MistakeBacklogItem, ReviewSchedule
 from apps.progress.services import ceiling_forecast, forecast_interval, students_at_risk
 from apps.web.services import expert_queue_context
 
-from .services import curated_try_tasks
+from .services import (
+    SHOWCASE_WARM_PATHS,
+    curated_try_tasks,
+    showcase_cache_version,
+    showcase_page_cache_key,
+    warm_showcase_cache,
+)
 
 
 DEMO_PATHS = [
@@ -48,16 +55,84 @@ class ShowcaseTests(TestCase):
         self.student = StudentProfile.objects.get(is_showcase=True)
         self.real_user = User.objects.get(username="student")
 
+    def tearDown(self):
+        cache.clear()
+
     def test_anonymous_root_is_landing_and_authenticated_root_is_dashboard(self):
         response = self.client.get("/")
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, "landing.html")
         self.assertEqual(response.context["demo_urls"]["student"], "/demo/")
+        self.assertIn("private", response["Cache-Control"])
+        self.assertIn("max-age=600", response["Cache-Control"])
+        self.assertEqual(cache.get(showcase_page_cache_key("/")), response.content)
+        self.assertIn("Cookie", response.get("Vary", ""))
 
         self.client.force_login(self.real_user)
         response = self.client.get("/")
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, "dashboard.html")
+
+    def test_cached_demo_body_has_per_visitor_csrf_cookie_and_no_cookie_headers(self):
+        first_client = Client()
+        first = first_client.get("/demo/")
+        cached = cache.get(showcase_page_cache_key("/demo/"))
+
+        self.assertIsInstance(cached, bytes)
+        self.assertEqual(cached, first.content)
+        self.assertNotIn(b"csrfmiddlewaretoken", cached)
+        self.assertIn("private", first["Cache-Control"])
+        self.assertIn("max-age=600", first["Cache-Control"])
+        self.assertNotIn("Cookie", first.get("Vary", ""))
+
+        second_client = Client()
+        with patch(
+            "apps.showcase.views.web_services.dashboard_context",
+            side_effect=AssertionError("cached response rendered again"),
+        ):
+            second = second_client.get("/demo/")
+
+        self.assertEqual(second.content, first.content)
+        self.assertNotEqual(
+            first_client.cookies["csrftoken"].value,
+            second_client.cookies["csrftoken"].value,
+        )
+        self.assertIn("csrftoken", second.cookies)
+        self.assertNotIn("Cookie", second.get("Vary", ""))
+
+    def test_demo_render_is_shared_for_anonymous_and_logged_in_visitors(self):
+        anonymous = Client().get("/demo/")
+        logged_in = Client()
+        logged_in.force_login(self.real_user)
+
+        response = logged_in.get("/demo/")
+
+        self.assertEqual(response.content, anonymous.content)
+        self.assertContains(response, "Аня")
+
+    def test_refresh_bumps_version_and_warms_every_showcase_path(self):
+        old_version = showcase_cache_version()
+        stdout = StringIO()
+
+        call_command("refresh_showcase", stdout=stdout)
+
+        new_version = showcase_cache_version()
+        self.assertNotEqual(new_version, old_version)
+        for path in SHOWCASE_WARM_PATHS:
+            with self.subTest(path=path):
+                self.assertIsNotNone(cache.get(showcase_page_cache_key(path)))
+        self.assertIn(
+            f"Showcase cache warmed: {len(SHOWCASE_WARM_PATHS)} pages in ",
+            stdout.getvalue(),
+        )
+
+    @override_settings(ALLOWED_HOSTS=["matemacia.ru"], PUBLIC_SITE_URL="")
+    def test_warming_uses_first_concrete_allowed_host(self):
+        page_count, _elapsed = warm_showcase_cache()
+
+        self.assertEqual(page_count, len(SHOWCASE_WARM_PATHS))
+        cached_landing = cache.get(showcase_page_cache_key("/"))
+        self.assertIn(b"http://matemacia.ru/", cached_landing)
 
     def test_every_demo_page_is_public_get_only_and_has_demo_context(self):
         for path in DEMO_PATHS:
@@ -267,6 +342,9 @@ class ShowcaseSharedContentIsolationTests(TestCase):
     def setUp(self):
         cache.clear()
 
+    def tearDown(self):
+        cache.clear()
+
     def test_refresh_twice_preserves_shared_content_and_hides_showcase_mock(self):
         before = self._shared_snapshot()
 
@@ -318,6 +396,28 @@ class ShowcaseSharedContentIsolationTests(TestCase):
         self.assertEqual(admin_results.status_code, 200)
         self.assertFalse(
             admin_results.context["cl"].queryset.filter(exam=exam).exists()
+        )
+
+    def test_refresh_keeps_data_when_cache_warming_fails(self):
+        stderr = StringIO()
+
+        with patch(
+            "apps.showcase.management.commands.refresh_showcase.rebuild_showcase_cache",
+            side_effect=RuntimeError("cache unavailable"),
+        ):
+            with self.assertRaisesMessage(
+                CommandError,
+                "Данные витрины обновлены, но прогреть кеш не удалось",
+            ):
+                call_command(
+                    "refresh_showcase", stdout=StringIO(), stderr=stderr
+                )
+
+        student = StudentProfile.objects.get(is_showcase=True)
+        self.assertTrue(Attempt.objects.filter(student=student).exists())
+        self.assertIn(
+            "Данные витрины обновлены, но прогреть кеш не удалось",
+            stderr.getvalue(),
         )
 
     def test_refresh_falls_back_to_assignment_tags_when_profile_tasks_have_no_skills(self):

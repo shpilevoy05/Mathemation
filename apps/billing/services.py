@@ -4,8 +4,10 @@ from __future__ import annotations
 
 from datetime import timedelta
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
+from django.urls import reverse
 from django.utils import timezone
 
 from decimal import Decimal
@@ -22,6 +24,27 @@ def active_tariffs():
         if current is None or tariff.version > current.version:
             latest[tariff.code] = tariff
     return sorted(latest.values(), key=lambda t: t.price_rub)
+
+
+def format_ruble_amount(amount: Decimal) -> str:
+    """Format Decimal rubles for compact public pricing."""
+    rendered = f"{Decimal(amount):,.2f}"
+    whole, kopecks = rendered.split(".")
+    whole = whole.replace(",", "\u202f")
+    return f"{whole} ₽" if kopecks == "00" else f"{whole},{kopecks} ₽"
+
+
+def demo_price() -> dict | None:
+    """Cheapest active monthly offer shown by the public pricing storefront."""
+    tariff = next((item for item in active_tariffs() if item.period_days == 30), None)
+    if tariff is None:
+        return None
+    return {
+        "amount": format_ruble_amount(tariff.price_rub),
+        "period": "в месяц",
+        "trial_days": int(settings.TRIAL_DAYS),
+        "pricing_url": reverse("pricing"),
+    }
 
 
 def new_tariff_version(tariff: Tariff, *, price_rub, **changes) -> Tariff:

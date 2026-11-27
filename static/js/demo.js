@@ -221,13 +221,16 @@
     set(key, value) { try { localStorage.setItem(key, value); } catch (error) { /* приватный режим */ } },
   };
 
+  // Подсказка привязана к документу, а не к окну: при прокрутке рамка и
+  // карточка едут вместе с блоком, без пересчёта на каждый кадр. Затемнение —
+  // тень вокруг рамки; прозрачный слой под ней ловит клик «мимо».
   const Coach = (() => {
-    const NS = "http://www.w3.org/2000/svg";
-    let state = null;
+    let state = null, observer = null;
     function clear() {
-      document.querySelectorAll(".coach-layer, .coach-tip").forEach(node => node.remove());
-      window.removeEventListener("resize", place); window.removeEventListener("scroll", place, true);
+      document.querySelectorAll(".coach-catcher, .coach-spot, .coach-tip").forEach(node => node.remove());
+      window.removeEventListener("resize", place);
       document.removeEventListener("keydown", onKey);
+      observer?.disconnect(); observer = null;
     }
     function close(done) {
       if (state && done) storage.set(`demo-tour:${here}`, "done");
@@ -241,24 +244,24 @@
     function targetOf(step) { return document.querySelector(step.target); }
     function place() {
       if (!state) return;
-      const step = state.steps[state.index], el = targetOf(step);
-      const layer = document.querySelector(".coach-layer"), tip = document.querySelector(".coach-tip");
-      if (!el || !layer || !tip) return;
-      const r = el.getBoundingClientRect(), pad = 8, rad = 16, W = innerWidth, H = innerHeight;
-      const box = { x: Math.max(4, r.left - pad), y: Math.max(4, r.top - pad), w: Math.min(r.width + pad * 2, W - 8), h: Math.min(r.height + pad * 2, H - 8) };
-      const hole = `M${box.x + rad} ${box.y}h${box.w - 2 * rad}a${rad} ${rad} 0 0 1 ${rad} ${rad}v${box.h - 2 * rad}a${rad} ${rad} 0 0 1 -${rad} ${rad}h-${box.w - 2 * rad}a${rad} ${rad} 0 0 1 -${rad} -${rad}v-${box.h - 2 * rad}a${rad} ${rad} 0 0 1 ${rad} -${rad}z`;
-      const svg = layer.querySelector("svg");
-      svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
-      svg.querySelector(".coach-dim").setAttribute("d", `M0 0H${W}V${H}H0Z ${hole}`);
-      svg.querySelector(".coach-ring").setAttribute("d", hole);
+      const el = targetOf(state.steps[state.index]);
+      const spot = document.querySelector(".coach-spot"), tip = document.querySelector(".coach-tip");
+      if (!el || !spot || !tip) return;
+      const r = el.getBoundingClientRect(), pad = 8;
+      const pageW = document.documentElement.clientWidth;
+      const box = {
+        x: Math.max(4, r.left + scrollX - pad), y: r.top + scrollY - pad,
+        w: Math.min(r.width + pad * 2, pageW - 8), h: r.height + pad * 2,
+      };
+      Object.assign(spot.style, { left: `${box.x}px`, top: `${box.y}px`, width: `${box.w}px`, height: `${box.h}px` });
+      // Сторону выбираем по месту в окне сейчас; дальше карточка просто
+      // прокручивается вместе с рамкой.
       const tw = tip.offsetWidth, th = tip.offsetHeight, gap = 14;
-      const below = box.y + box.h + gap + th < H - 8;
-      const above = box.y - gap - th > 8;
+      const viewTop = box.y - scrollY, viewBottom = viewTop + box.h;
       let top, side;
-      if (below) { top = box.y + box.h + gap; side = "bottom"; }
-      else if (above) { top = box.y - gap - th; side = "top"; }
-      else { top = Math.max(8, H - th - 16); side = "none"; }
-      const left = Math.min(Math.max(16, box.x + Math.min(box.w / 2, 80) - 40), W - tw - 16);
+      if (viewBottom + gap + th < innerHeight - 8 || viewTop - gap - th < 8) { top = box.y + box.h + gap; side = "bottom"; }
+      else { top = box.y - gap - th; side = "top"; }
+      const left = Math.min(Math.max(16 + scrollX, box.x + Math.min(box.w / 2, 80) - 40), scrollX + pageW - tw - 16);
       tip.style.top = `${top}px`; tip.style.left = `${left}px`; tip.dataset.side = side;
       tip.style.setProperty("--arrow-x", `${Math.min(Math.max(18, box.x + Math.min(box.w / 2, 80) - left), tw - 32)}px`);
     }
@@ -266,12 +269,9 @@
       clear();
       const step = state.steps[state.index], el = targetOf(step);
       el.scrollIntoView({ block: "center" });
-      const layer = document.createElement("div"); layer.className = "coach-layer";
-      const svg = document.createElementNS(NS, "svg");
-      const dim = document.createElementNS(NS, "path"); dim.setAttribute("class", "coach-dim"); dim.setAttribute("fill-rule", "evenodd");
-      const ring = document.createElementNS(NS, "path"); ring.setAttribute("class", "coach-ring");
-      svg.append(dim, ring); layer.append(svg);
-      dim.addEventListener("click", () => close(true));
+      const catcher = document.createElement("div"); catcher.className = "coach-catcher";
+      catcher.addEventListener("click", () => close(true));
+      const spot = document.createElement("div"); spot.className = "coach-spot";
       const tip = document.createElement("div");
       tip.className = "coach-tip"; tip.setAttribute("role", "dialog"); tip.setAttribute("aria-modal", "false");
       tip.setAttribute("aria-labelledby", "coach-title"); tip.tabIndex = -1;
@@ -296,17 +296,34 @@
         primary = document.createElement("a"); primary.href = state.next.url; primary.textContent = `${state.next.label} →`;
         primary.addEventListener("click", () => storage.set(`demo-tour:${here}`, "done"));
       } else if (state.final && DEMO.signup_url) {
-        primary = document.createElement("a"); primary.href = DEMO.signup_url; primary.textContent = "Начать заниматься";
+        primary = document.createElement("a"); primary.href = DEMO.signup_url;
+        primary.textContent = DEMO.price ? `Начать: ${DEMO.price.trial_days} дней бесплатно` : "Начать заниматься";
       } else {
         primary = document.createElement("button"); primary.type = "button"; primary.textContent = "Готово";
         primary.addEventListener("click", () => close(true));
       }
       primary.className = "coach-next"; actions.append(primary);
-      tip.append(stepLabel, title, text, actions);
-      document.body.append(layer, tip);
+      tip.append(stepLabel, title, text);
+      // Цена — в конце демо, когда гость уже увидел, за что платит.
+      if (last && state.final && DEMO.price) {
+        const price = document.createElement("div"); price.className = "coach-price";
+        const amount = document.createElement("p");
+        const strong = document.createElement("strong"); strong.textContent = DEMO.price.amount;
+        amount.append(strong, ` ${DEMO.price.period}`);
+        const note = document.createElement("p");
+        note.textContent = `Первые ${DEMO.price.trial_days} дней бесплатно, без карты. Отмена в любой момент. `;
+        const plans = document.createElement("a"); plans.href = DEMO.price.pricing_url; plans.textContent = "Все тарифы";
+        note.append(plans);
+        price.append(amount, note);
+        tip.append(price); tip.classList.add("has-price");
+      }
+      tip.append(actions);
+      document.body.append(catcher, spot, tip);
       place(); tip.focus({ preventScroll: true });
-      window.addEventListener("resize", place); window.addEventListener("scroll", place, true);
+      window.addEventListener("resize", place);
       document.addEventListener("keydown", onKey);
+      // Графики и карта дорисовываются позже — рамка следует за размером блока.
+      if ("ResizeObserver" in window) { observer = new ResizeObserver(() => place()); observer.observe(el); observer.observe(document.body); }
     }
     function go(delta) {
       if (!state) return;
@@ -328,8 +345,15 @@
     button.hidden = !tour;
     button.addEventListener("click", () => tour && Coach.start(tour));
   });
+  // Следующий раздел маршрута грузим заранее, пока гость читает подсказки.
+  if (tour?.next) {
+    const link = document.createElement("link");
+    link.rel = "prefetch"; link.href = tour.next.url;
+    document.head.append(link);
+  }
   if (tour && storage.get(`demo-tour:${here}`) !== "done") {
-    // Ждём раскладку: графики и карта дорисовываются после загрузки.
-    window.addEventListener("load", () => setTimeout(() => Coach.start(tour), 350));
+    // Скрипт отложенный: разметка уже готова. Даём кадр на раскладку и
+    // стартуем, не дожидаясь картинок и шрифтов.
+    requestAnimationFrame(() => requestAnimationFrame(() => Coach.start(tour)));
   }
 })();

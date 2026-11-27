@@ -1,9 +1,7 @@
 from types import SimpleNamespace
 
 from django.http import HttpResponseNotAllowed
-from django.shortcuts import render
 from django.utils.decorators import method_decorator
-from django.views.decorators.cache import cache_page
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
 from django.views.decorators.http import require_GET
 from rest_framework import serializers, status, views
@@ -17,6 +15,7 @@ from apps.web import services as web_services
 
 from .services import (
     allowed_assignment_ids,
+    cached_showcase_render,
     curated_try_tasks,
     demo_payload,
     showcase_parent,
@@ -41,13 +40,10 @@ PAGE_CONFIG = {
 
 
 @ensure_csrf_cookie
-@cache_page(60 * 10)
 @require_GET
 def demo_page(request, page):
     student = showcase_student()
     demo = demo_payload("student", student)
-    request.demo = demo
-    request.chrome_student = student
     context = {"student": student, "demo": demo, "demo_preparing": student is None}
     if student is not None:
         template_name, factory = PAGE_CONFIG[page]
@@ -81,17 +77,20 @@ def demo_page(request, page):
                 }
     else:
         template_name = PAGE_CONFIG[page][0]
-    return render(request, template_name, context)
+    return cached_showcase_render(
+        request,
+        template_name,
+        context,
+        demo=demo,
+        chrome_student=student,
+    )
 
 
 @ensure_csrf_cookie
-@cache_page(60 * 10)
 @require_GET
 def demo_mock_result(request):
     student = showcase_student()
     demo = demo_payload("student", student)
-    request.demo = demo
-    request.chrome_student = student
     context = {"student": student, "demo": demo, "demo_preparing": student is None}
     if student is not None:
         result = MockExamResult.objects.filter(
@@ -103,11 +102,16 @@ def demo_mock_result(request):
             context.update(web_services.mock_result_context(student, result.pk))
         else:
             context["demo_preparing"] = True
-    return render(request, "mock_result.html", context)
+    return cached_showcase_render(
+        request,
+        "mock_result.html",
+        context,
+        demo=demo,
+        chrome_student=student,
+    )
 
 
 @ensure_csrf_cookie
-@cache_page(60 * 10)
 @require_GET
 def demo_parent(request):
     parent = showcase_parent()
@@ -115,8 +119,6 @@ def demo_parent(request):
     demo = demo_payload("parent", student)
     if parent is not None:
         demo["account_name"] = parent.user.get_full_name() or parent.user.username
-    request.demo = demo
-    request.chrome_student = student
     context = {
         "parent": parent,
         "demo": demo,
@@ -124,7 +126,13 @@ def demo_parent(request):
     }
     if parent is not None and student is not None:
         context.update(web_services.parent_context(parent, read_only=True))
-    return render(request, "parent_dashboard.html", context)
+    return cached_showcase_render(
+        request,
+        "parent_dashboard.html",
+        context,
+        demo=demo,
+        chrome_student=student,
+    )
 
 
 class CheckSerializer(serializers.Serializer):

@@ -1,6 +1,5 @@
 from datetime import datetime, time, timedelta
 
-from django.core.cache import cache
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
@@ -40,6 +39,7 @@ from apps.planning.models import StudyPlan, StudyPlanItem, Trajectory
 from apps.practice.models import Attempt, MistakeBacklogItem, ReviewSchedule
 from apps.progress.models import ParentReport, ProgressSnapshot
 from apps.progress.services import ceiling_forecast, forecast_interval, primary_to_scaled
+from apps.showcase.services import rebuild_showcase_cache
 
 
 def _moment(day, hour=18):
@@ -49,8 +49,25 @@ def _moment(day, hour=18):
 class Command(BaseCommand):
     help = "Идемпотентно пересоздаёт публичные данные Ани и Ольги."
 
-    @transaction.atomic
     def handle(self, *args, **options):
+        self._refresh()
+        try:
+            _version, page_count, elapsed = rebuild_showcase_cache()
+        except Exception as exc:
+            message = (
+                "Данные витрины обновлены, но прогреть кеш не удалось: "
+                f"{exc}"
+            )
+            self.stderr.write(self.style.ERROR(message))
+            raise CommandError(message) from exc
+        self.stdout.write(
+            self.style.SUCCESS(
+                f"Showcase cache warmed: {page_count} pages in {elapsed:.3f}s"
+            )
+        )
+
+    @transaction.atomic
+    def _refresh(self):
         today = timezone.localdate()
         self._delete_previous()
         cleaned = self._cleanup_legacy_shared_content()
@@ -96,7 +113,6 @@ class Command(BaseCommand):
                 "Сначала загрузите граф и банк задач."
             )
 
-        cache.clear()
         student = self._student(today)
         self._parent(student)
         diagnostic, diagnostic_attempts = self._diagnostic(
