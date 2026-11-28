@@ -341,6 +341,8 @@ docker compose -f infra/production/docker-compose.yml run --rm release   python 
 docker compose -f infra/production/docker-compose.yml run --rm release   python manage.py load_markup
 docker compose -f infra/production/docker-compose.yml run --rm release   python manage.py load_task12_materials --dry-run
 docker compose -f infra/production/docker-compose.yml run --rm release   python manage.py load_task12_materials
+docker compose -f infra/production/docker-compose.yml run --rm release   python manage.py load_part1_lessons --dry-run
+docker compose -f infra/production/docker-compose.yml run --rm release   python manage.py load_part1_lessons
 ```
 
 Сухой прогон обязателен: он показывает, что именно изменится в графе, по
@@ -350,6 +352,11 @@ docker compose -f infra/production/docker-compose.yml run --rm release   python 
 `load_task12_materials` загружает задачи и текстовые уроки из проверенных
 разделов конспекта №12 после загрузки графа. Для новой базы те же данные
 загружает `bootstrap_reference`.
+
+`load_part1_lessons` создаёт только черновики уроков первой части для проверки
+и публикации методистом (сейчас поддержаны №1, 4–7, 9 и 10); повторяемый параметр
+`--task N` ограничивает загрузку выбранными номерами. Для новой базы черновики
+также создаёт `bootstrap_reference`.
 
 Узлы, исчезнувшие из новой версии книги, не удаляются сами: они попадают в
 отчёт. Удалять их (`--prune`) стоит отдельным решением и только после того,

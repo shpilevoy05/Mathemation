@@ -6,6 +6,7 @@ from django.test import TestCase
 from apps.accounts.models import User
 from apps.billing.models import PaymentMethod, Tariff
 from apps.content.models import Assignment, Homework, Lesson
+from apps.content.part1_lessons import SPECS_BY_TASK
 from apps.diagnostics.models import DiagnosticTest
 from apps.economy.models import ShopItem
 from apps.exams.models import ExamProfile
@@ -81,9 +82,13 @@ class BootstrapReferenceCommandTests(TestCase):
         )
         self.assertTrue(all(count > 0 for count in counts))
         self.assertEqual(Assignment.objects.exclude(source_ref="").count(), 528)
-        self.assertEqual(Lesson.objects.count(), 15)
+        draft_count = sum(len(specs) for specs in SPECS_BY_TASK.values())
+        self.assertEqual(Lesson.objects.count(), 15 + draft_count)
         self.assertEqual(
             Lesson.objects.filter(status=Lesson.Status.PUBLISHED).count(), 15
+        )
+        self.assertEqual(
+            Lesson.objects.filter(status=Lesson.Status.DRAFT).count(), draft_count
         )
         # The blueprint is loaded after markup, so links reflect the unified
         # EGE-2027 task-number metadata rather than an empty/legacy graph.

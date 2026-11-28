@@ -1,0 +1,63 @@
+"""Load draft theory lessons for approved part-1 exam tasks."""
+
+from django.core.exceptions import ValidationError
+from django.core.management.base import BaseCommand, CommandError
+from django.db import transaction
+
+from apps.content.part1_lessons import (
+    load_part1_lessons,
+    video_upload_checklist,
+)
+
+
+class Command(BaseCommand):
+    help = "Загружает черновики конспектов для заданий первой части ЕГЭ."
+
+    def add_arguments(self, parser):
+        parser.add_argument(
+            "--task",
+            action="append",
+            type=int,
+            dest="task_numbers",
+            help="Ограничить загрузку номером задания; параметр можно повторять.",
+        )
+        parser.add_argument(
+            "--dry-run",
+            action="store_true",
+            help="Показать отчёт и откатить изменения.",
+        )
+        parser.add_argument(
+            "--video-checklist",
+            action="store_true",
+            help="Вывести пути видео для загрузки и ничего не менять.",
+        )
+
+    @transaction.atomic
+    def handle(self, *args, **options):
+        task_numbers = options["task_numbers"]
+        try:
+            if options["video_checklist"]:
+                checklist = video_upload_checklist(task_numbers)
+                self.stdout.write("Видео для загрузки:")
+                for title, files in checklist:
+                    self.stdout.write(f"- {title}")
+                    if files:
+                        for path in files:
+                            self.stdout.write(f"  - {path}")
+                    else:
+                        self.stdout.write("  - видео не указано")
+                return
+
+            report = load_part1_lessons(task_numbers)
+        except ValidationError as error:
+            raise CommandError(
+                "Уроки части 1 не загружены. " + "; ".join(error.messages)
+            ) from error
+
+        for line in report.lines():
+            self.stdout.write(line)
+        if options["dry_run"]:
+            transaction.set_rollback(True)
+            self.stdout.write("Сухой прогон: изменения не сохранены.")
+        else:
+            self.stdout.write(self.style.SUCCESS("Черновики уроков части 1 загружены."))

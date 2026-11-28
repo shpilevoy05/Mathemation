@@ -4,6 +4,7 @@ from django.core.management import call_command
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
+from apps.content.part1_lessons import load_part1_lessons
 from apps.content.reference_data import seed_reference_data
 from apps.content.task12_lessons import load_task12_lessons
 from apps.content.wbs_loader import load_wbs_assignments
@@ -44,6 +45,9 @@ class Command(BaseCommand):
             self.stdout.write(line)
         lessons = load_task12_lessons()
         self.stdout.write(f"Уроков №12 в разметке: {len(lessons)}.")
+        part1_lessons = load_part1_lessons()
+        for line in part1_lessons.lines():
+            self.stdout.write(line)
         call_command("load_entry_diagnostic", stdout=self.stdout)
 
         if dry_run:

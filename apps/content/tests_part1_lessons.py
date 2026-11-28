@@ -1,0 +1,285 @@
+from dataclasses import replace
+from io import StringIO
+from unittest.mock import patch
+
+from django.core.exceptions import ValidationError
+from django.core.management import call_command
+from django.test import TestCase
+
+from apps.knowledge.markup.ege2027 import SKILLS
+from apps.knowledge.markup_loader import load_markup
+from apps.knowledge.models import KnowledgeNode
+
+from .models import Lesson, TheoryBlock
+from .part1_lessons import loader
+from .part1_lessons.loader import BLOCK_TITLE, SPECS_BY_TASK
+
+
+class Part1LessonLoaderTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        load_markup("ege2027")
+
+    def _assert_validation_before_write(self, registry):
+        with patch.object(loader, "SPECS_BY_TASK", registry):
+            with self.assertRaises(ValidationError):
+                loader.load_part1_lessons()
+        self.assertFalse(Lesson.objects.exists())
+        self.assertFalse(TheoryBlock.objects.exists())
+
+    def test_validation_errors_happen_before_the_first_write(self):
+        base = SPECS_BY_TASK[4][0]
+        group = KnowledgeNode.objects.filter(
+            node_type=KnowledgeNode.NodeType.GROUP
+        ).first()
+        self.assertIsNotNone(group)
+
+        cases = (
+            {4: (replace(base, node_code="SK-MA-NOT-FOUND"),)},
+            {4: (replace(base, node_code=group.code),)},
+            {12: (replace(base, task_number=12),)},
+            {4: (base, base)},
+            {4: (replace(base, body="  "),)},
+        )
+        for registry in cases:
+            with self.subTest(registry=registry):
+                self._assert_validation_before_write(registry)
+
+    def test_registry_conflicts_are_validated_even_for_one_selected_task(self):
+        task4 = SPECS_BY_TASK[4][0]
+        duplicate_for_task5 = replace(task4, task_number=5)
+        registries = (
+            {4: (replace(task4, task_number=5),)},
+            {4: (task4,), 5: (duplicate_for_task5,)},
+        )
+
+        for registry in registries:
+            with self.subTest(registry=registry):
+                with patch.object(loader, "SPECS_BY_TASK", registry):
+                    with self.assertRaises(ValidationError):
+                        loader.load_part1_lessons([4])
+                self.assertFalse(Lesson.objects.exists())
+                self.assertFalse(TheoryBlock.objects.exists())
+
+    def test_one_part1_lesson_per_node_is_validated_before_write(self):
+        task4 = SPECS_BY_TASK[4][0]
+        second_title = replace(task4, title="Другой урок на том же узле")
+
+        with patch.object(loader, "SPECS_BY_TASK", {4: (task4, second_title)}):
+            with self.assertRaisesMessage(ValidationError, task4.node_code):
+                loader.load_part1_lessons([4])
+
+        self.assertFalse(Lesson.objects.exists())
+        self.assertFalse(TheoryBlock.objects.exists())
+
+    def test_part1_node_cannot_overlap_task12_lesson_spec(self):
+        base = SPECS_BY_TASK[4][0]
+        conflict_code = next(iter(loader._TASK12_NODE_CODES))
+        registry = {4: (replace(base, node_code=conflict_code),)}
+
+        with patch.object(loader, "SPECS_BY_TASK", registry):
+            with self.assertRaisesMessage(ValidationError, conflict_code):
+                loader.load_part1_lessons([4])
+
+        self.assertFalse(Lesson.objects.exists())
+        self.assertFalse(TheoryBlock.objects.exists())
+
+    def test_removes_only_untouched_obsolete_draft(self):
+        node_code, title, old_body = loader._OBSOLETE_DRAFTS_BY_TASK[5][0]
+        lesson = Lesson.objects.create(
+            node=KnowledgeNode.objects.get(code=node_code),
+            title=title,
+            order=5,
+            status=Lesson.Status.DRAFT,
+        )
+        TheoryBlock.objects.create(
+            lesson=lesson, title=BLOCK_TITLE, body=old_body, order=0
+        )
+
+        report = loader.load_part1_lessons([5])
+
+        self.assertFalse(Lesson.objects.filter(pk=lesson.pk).exists())
+        self.assertEqual(report.by_task[5].removed_obsolete_drafts, 1)
+        self.assertEqual(report.by_task[5].preserved_obsolete_lessons, 0)
+
+    def test_preserves_and_reports_all_obsolete_non_draft_lessons(self):
+        node_code, title, old_body = loader._OBSOLETE_DRAFTS_BY_TASK[5][0]
+        node = KnowledgeNode.objects.get(code=node_code)
+        lessons = []
+        for status in (Lesson.Status.PUBLISHED, Lesson.Status.ARCHIVED):
+            lesson = Lesson.objects.create(
+                node=node,
+                title=title,
+                order=5,
+                status=status,
+            )
+            TheoryBlock.objects.create(
+                lesson=lesson, title=BLOCK_TITLE, body=old_body, order=0
+            )
+            lessons.append(lesson)
+
+        report = loader.load_part1_lessons([5])
+
+        self.assertEqual(
+            Lesson.objects.filter(pk__in=[lesson.pk for lesson in lessons]).count(),
+            2,
+        )
+        self.assertEqual(report.by_task[5].removed_obsolete_drafts, 0)
+        self.assertEqual(report.by_task[5].preserved_obsolete_lessons, 2)
+
+    def test_creates_draft_lessons_with_one_owned_block_and_is_idempotent(self):
+        expected = sum(len(specs) for specs in SPECS_BY_TASK.values())
+
+        first = loader.load_part1_lessons()
+
+        self.assertEqual(first.created, expected)
+        self.assertEqual(first.updated, 0)
+        self.assertEqual(first.unchanged, 0)
+        self.assertEqual(Lesson.objects.count(), expected)
+        self.assertFalse(Lesson.objects.exclude(status=Lesson.Status.DRAFT).exists())
+        self.assertEqual(TheoryBlock.objects.filter(title=BLOCK_TITLE).count(), expected)
+        for lesson in Lesson.objects.all():
+            self.assertEqual(lesson.theory_blocks.filter(title=BLOCK_TITLE).count(), 1)
+
+        second = loader.load_part1_lessons()
+
+        self.assertEqual(second.created, 0)
+        self.assertEqual(second.updated, 0)
+        self.assertEqual(second.unchanged, expected)
+        self.assertEqual(Lesson.objects.count(), expected)
+        self.assertEqual(TheoryBlock.objects.filter(title=BLOCK_TITLE).count(), expected)
+
+    def test_published_lesson_is_not_overwritten_and_is_reported(self):
+        loader.load_part1_lessons()
+        spec = SPECS_BY_TASK[4][0]
+        lesson = Lesson.objects.get(node__code=spec.node_code, title=spec.title)
+        block = lesson.theory_blocks.get(title=BLOCK_TITLE)
+        block.body = "Редакция методиста"
+        block.save(update_fields=["body"])
+        lesson.status = Lesson.Status.PUBLISHED
+        lesson.save(update_fields=["status"])
+
+        report = loader.load_part1_lessons([4])
+
+        block.refresh_from_db()
+        self.assertEqual(block.body, "Редакция методиста")
+        self.assertEqual(report.by_task[4].skipped_published, 1)
+
+    def test_command_dry_run_writes_nothing(self):
+        output = StringIO()
+
+        call_command(
+            "load_part1_lessons", "--task", "4", "--dry-run", stdout=output
+        )
+
+        self.assertIn("Сухой прогон: изменения не сохранены", output.getvalue())
+        self.assertFalse(Lesson.objects.exists())
+        self.assertFalse(TheoryBlock.objects.exists())
+
+    def test_video_checklist_writes_nothing_and_lists_files(self):
+        output = StringIO()
+
+        call_command(
+            "load_part1_lessons",
+            "--task",
+            "5",
+            "--video-checklist",
+            stdout=output,
+        )
+
+        text = output.getvalue()
+        self.assertIn("ЕГЭ №5 · Независимые события", text)
+        self.assertIn("task5/вероятности сложных событий - Теория.mp4", text)
+        self.assertFalse(Lesson.objects.exists())
+        self.assertFalse(TheoryBlock.objects.exists())
+
+    def test_all_specs_match_loaded_approved_graph_and_have_source_data(self):
+        self.assertEqual(set(SPECS_BY_TASK), {1, 4, 5, 6, 7, 9, 10})
+        approved = {
+            skill["code"]: set(skill["ege_task_numbers"]) for skill in SKILLS
+        }
+        nodes = KnowledgeNode.objects.in_bulk(field_name="code")
+        node_codes = [
+            spec.node_code
+            for specs in SPECS_BY_TASK.values()
+            for spec in specs
+        ]
+        self.assertEqual(len(node_codes), len(set(node_codes)))
+        self.assertFalse(set(node_codes) & loader._TASK12_NODE_CODES)
+
+        for task_number, specs in SPECS_BY_TASK.items():
+            for spec in specs:
+                with self.subTest(task=task_number, title=spec.title):
+                    self.assertEqual(spec.task_number, task_number)
+                    self.assertTrue(spec.sources)
+                    self.assertTrue(spec.body.strip())
+                    self.assertLessEqual(len(spec.body.strip()), 1200)
+                    self.assertNotIn("PDF ", spec.body)
+                    self.assertNotIn("методист", spec.body.lower())
+                    self.assertNotRegex(
+                        spec.body.lower(),
+                        r"\b(?:pdf|ключ|стр\.?|страниц[а-я]*)\s*\d+",
+                    )
+                    self.assertNotRegex(spec.body, r"\\[A-Za-z]+|\$\$?")
+                    self.assertNotRegex(spec.body, r"<[A-Za-z!/][^>]*>")
+                    self.assertNotRegex(spec.body, r"!\[[^\]]*\]\([^)]*\)")
+                    for source_key, pages in spec.sources:
+                        self.assertTrue(source_key)
+                        self.assertTrue(pages)
+                        self.assertTrue(all(page > 0 for page in pages))
+                    node = nodes[spec.node_code]
+                    self.assertFalse(node.is_group)
+                    self.assertIn(task_number, node.ege_task_numbers)
+                    self.assertIn(task_number, approved[spec.node_code])
+
+    def test_new_task_sources_and_videos_match_reviewed_materials(self):
+        source_page_counts = {
+            "08": 24,
+            "14": 27,
+            "15": 112,
+            "16": 43,
+            "17": 64,
+        }
+        final_videos = {
+            "Задание 9/Видео/итоговые/иррациональные итог 9.mp4",
+            "Задание 9/Видео/итоговые/Квадратные прикладные задачи.mp4",
+            "Задание 9/Видео/итоговые/логи итог 9.mp4",
+            "Задание 9/Видео/итоговые/подстановка введение.mp4",
+            "Задание 9/Видео/итоговые/показательные итог.mp4",
+            "Задание 9/Видео/итоговые/рациональные 9.mp4",
+            "Задание 10/итог/арифмет.mp4",
+            "Задание 10/итог/движение по воде.mp4",
+            "Задание 10/итог/движение по кругу.mp4",
+            "Задание 10/итог/движение по прямой.mp4",
+            "Задание 10/итог/относительное движение.mp4",
+            "Задание 10/итог/смеси и сплавы.mp4",
+            "Задание 10/итог/совместная работа.mp4",
+        }
+        allowed_source_keys = {
+            1: {"15"},
+            9: {"14"},
+            10: {"08", "16", "17"},
+        }
+
+        for task_number in (1, 9, 10):
+            self.assertTrue(SPECS_BY_TASK[task_number])
+            for spec in SPECS_BY_TASK[task_number]:
+                with self.subTest(task=task_number, title=spec.title):
+                    self.assertTrue(set(spec.video_files) <= final_videos)
+                    if task_number == 1:
+                        self.assertEqual(spec.video_files, ())
+                    self.assertTrue(
+                        {
+                            source_key
+                            for source_key, _pages in spec.sources
+                        } <= allowed_source_keys[task_number]
+                    )
+                    for source_key, pages in spec.sources:
+                        self.assertIn(source_key, source_page_counts)
+                        self.assertTrue(
+                            all(
+                                page <= source_page_counts[source_key]
+                                for page in pages
+                            )
+                        )
+
