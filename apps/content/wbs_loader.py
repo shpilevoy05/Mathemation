@@ -10,9 +10,9 @@ from django.db import transaction
 from apps.exams.blueprint import TASKS as BLUEPRINT_TASKS
 from apps.knowledge.models import KnowledgeNode
 
+from .approved_wbs import approved_items
 from .models import Assignment, AssignmentSkillTag
-from .wbs_assignments import ASSIGNMENTS, normalize_answer
-from .wbs_task_bank import TASKS
+from .wbs_assignments import normalize_answer
 
 
 class MissingKnowledgeNodesError(ValueError):
@@ -189,10 +189,6 @@ def _title(item: dict) -> str:
     return f"№{item['ege_task']}. {family}" if family else f"№{item['ege_task']}"
 
 
-def _all_items() -> list[dict]:
-    return [*ASSIGNMENTS, *TASKS]
-
-
 def _preflight(items: list[dict]) -> tuple[dict[str, KnowledgeNode], dict[str, str]]:
     skill_codes = sorted({skill["code"] for item in items for skill in item["skills"]})
     nodes = {
@@ -222,9 +218,13 @@ def _preflight(items: list[dict]) -> tuple[dict[str, KnowledgeNode], dict[str, s
 
 
 @transaction.atomic
-def load_wbs_assignments(*, dry_run: bool = False) -> WBSLoadReport:
+def load_wbs_assignments(
+    *, dry_run: bool = False, task_number: int | None = None
+) -> WBSLoadReport:
     """Upsert all WBS banks by stable source reference without deleting tasks."""
-    items = _all_items()
+    items = approved_items()
+    if task_number is not None:
+        items = [item for item in items if item["ege_task"] == task_number]
     nodes, answers = _preflight(items)
     difficulty_by_number = {
         number: difficulty
@@ -242,7 +242,7 @@ def load_wbs_assignments(*, dry_run: bool = False) -> WBSLoadReport:
             "answer_type": Assignment.AnswerType.NUMBER,
             "answer_spec": {},
             "figure": item.get("figure") or {},
-            "reference_solution": "",
+            "reference_solution": item.get("reference_solution", ""),
             "exam_part": Assignment.Part.PART1,
             "difficulty": difficulty_by_number[number],
             "max_score": 1,

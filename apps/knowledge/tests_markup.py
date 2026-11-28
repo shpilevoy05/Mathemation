@@ -20,17 +20,17 @@ from .tests import make_student
 class MarkupIntegrityTests(TestCase):
     def test_counts_match_the_unified_graph(self):
         self.assertEqual(len(ege2027.CLUSTERS), 13)
-        self.assertEqual(len(ege2027.SKILLS), 275)
+        self.assertEqual(len(ege2027.SKILLS), 288)
         self.assertEqual(
             Counter(skill["node_type"] for skill in ege2027.SKILLS),
-            {"atomic": 267, "group": 8},
+            {"atomic": 280, "group": 8},
         )
-        self.assertEqual(len(ege2027.EDGES), 307)
+        self.assertEqual(len(ege2027.EDGES), 325)
         self.assertEqual(
             Counter(edge["kind"] for edge in ege2027.EDGES),
             {
-                "prerequisite": 195,
-                "supports": 110,
+                "prerequisite": 198,
+                "supports": 125,
                 "related": 2,
             },
         )
@@ -99,22 +99,22 @@ class MarkupLoadTests(TestCase):
 
     def test_fresh_load_and_idempotent_second_run(self):
         self.assertEqual(len(self.report.clusters_created), 13)
-        self.assertEqual(len(self.report.created), 275)
-        self.assertEqual(KnowledgeNode.objects.count(), 275)
+        self.assertEqual(len(self.report.created), 288)
+        self.assertEqual(KnowledgeNode.objects.count(), 288)
         self.assertEqual(KnowledgeNode.objects.filter(node_type="group").count(), 8)
-        self.assertEqual(KnowledgeDependency.objects.count(), 307)
+        self.assertEqual(KnowledgeDependency.objects.count(), 325)
         self.assertEqual(
             Counter(KnowledgeDependency.objects.values_list("kind", flat=True)),
             {
-                "prerequisite": 195,
-                "supports": 110,
+                "prerequisite": 198,
+                "supports": 125,
                 "related": 2,
             },
         )
 
         second = load_markup("ege2027")
         self.assertFalse(second.has_changes)
-        self.assertEqual(second.unchanged, 275)
+        self.assertEqual(second.unchanged, 288)
         self.assertEqual(second.hours_changed, 0)
 
     def test_skill_fields_come_from_each_markup_row(self):
@@ -345,8 +345,8 @@ class CommandTests(TestCase):
         output = out.getvalue()
         self.assertIn("Разметка «ege2027»", output)
         self.assertIn("разделы: создано 13, обновлено 0", output)
-        self.assertIn("узлы: создано 275", output)
-        self.assertIn("связи: создано 307", output)
+        self.assertIn("узлы: создано 288", output)
+        self.assertIn("связи: создано 325", output)
         self.assertIn("Сухой прогон: ничего не изменено", output)
         self.assertFalse(KnowledgeNode.objects.exists())
 

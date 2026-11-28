@@ -32,9 +32,9 @@ class SeedDemoCommandTests(TestCase):
         call_command("seed_demo", stdout=StringIO())
 
     def test_loads_only_methodist_content_and_test_accounts(self):
-        self.assertEqual(KnowledgeNode.objects.count(), 275)
-        self.assertEqual(Assignment.objects.count(), 512)
-        self.assertEqual(Assignment.objects.exclude(source_ref="").count(), 512)
+        self.assertEqual(KnowledgeNode.objects.count(), 288)
+        self.assertEqual(Assignment.objects.count(), 528)
+        self.assertEqual(Assignment.objects.exclude(source_ref="").count(), 528)
         self.assertFalse(KnowledgeNode.objects.filter(code__in=DEMO_NODE_CODES).exists())
 
         expected_roles = {
@@ -56,8 +56,8 @@ class SeedDemoCommandTests(TestCase):
 
         self.assertFalse(Promotion.objects.filter(code__iexact="START10").exists())
         self.assertFalse(TheoryQuestion.objects.exists())
-        self.assertFalse(Lesson.objects.exists())
-        self.assertFalse(TheoryBlock.objects.exists())
+        self.assertEqual(Lesson.objects.filter(status=Lesson.Status.PUBLISHED).count(), 15)
+        self.assertEqual(TheoryBlock.objects.count(), 15)
         self.assertEqual(
             DiagnosticTest.objects.get(title="Входная диагностика").assignments.count(),
             38,

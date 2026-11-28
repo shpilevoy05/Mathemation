@@ -10,6 +10,7 @@ from apps.knowledge.markup.ege2027 import SKILLS
 from apps.knowledge.markup_loader import load_markup
 from apps.knowledge.models import KnowledgeNode
 
+from .approved_wbs import approved_items
 from .models import Assignment, AssignmentSkillTag
 from .wbs_assignments import ASSIGNMENTS, normalize_answer
 from .wbs_loader import validate_figure
@@ -28,6 +29,22 @@ class WBSAssignmentDataTests(SimpleTestCase):
             skill["code"] for item in ASSIGNMENTS for skill in item["skills"]
         }
         self.assertEqual(referenced_codes - known_codes, set())
+
+    def test_task_12_examples_keep_page_ids_and_use_task_12_skills(self):
+        items = [item for item in approved_items() if item["ege_task"] == 12]
+        expected_pages = [3, 4, 5, 7, *range(10, 22)]
+        self.assertEqual(
+            [item["wbs_id"] for item in items],
+            [f"NOTE-N12-P{page:02d}" for page in expected_pages],
+        )
+        node_codes = {node["code"] for node in SKILLS if 12 in node["ege_task_numbers"]}
+        for item in items:
+            with self.subTest(source_ref=item["wbs_id"]):
+                codes = [tag["code"] for tag in item["skills"]]
+                self.assertTrue(codes)
+                self.assertEqual(len(codes), len(set(codes)))
+                self.assertLessEqual(set(codes), node_codes)
+                self.assertTrue(item["reference_solution"])
 
     def test_answer_normalization(self):
         cases = {
@@ -112,9 +129,9 @@ class LoadWBSAssignmentsCommandTests(TestCase):
             .prefetch_related("skill_tags__node")
             .order_by("source_ref")
         )
-        self.assertEqual(len(assignments), 512)
-        self.assertIn("создано 512", first_output.getvalue())
-        for number in (1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12):
+        self.assertEqual(len(assignments), 528)
+        self.assertIn("создано 528", first_output.getvalue())
+        for number in range(1, 13):
             self.assertIn(f"№{number}:", first_output.getvalue())
         for assignment in assignments:
             with self.subTest(source_ref=assignment.source_ref):
@@ -125,7 +142,7 @@ class LoadWBSAssignmentsCommandTests(TestCase):
         self.assertIs(fraction_task.check_answer("5.5"), True)
         self.assertIs(fraction_task.check_answer("11/2"), True)
 
-        source_by_id = {item["wbs_id"]: item for item in [*ASSIGNMENTS, *TASKS]}
+        source_by_id = {item["wbs_id"]: item for item in approved_items()}
         for assignment in assignments:
             expected = {}
             for skill in source_by_id[assignment.source_ref]["skills"]:
@@ -133,12 +150,16 @@ class LoadWBSAssignmentsCommandTests(TestCase):
                 expected[skill["code"]] = max(expected.get(skill["code"], 0), weight)
             actual = {tag.node.code: tag.weight for tag in assignment.skill_tags.all()}
             self.assertEqual(actual, expected)
+            self.assertEqual(
+                assignment.reference_solution,
+                source_by_id[assignment.source_ref].get("reference_solution", ""),
+            )
 
         counts = (Assignment.objects.count(), AssignmentSkillTag.objects.count())
         second_output = StringIO()
         call_command("load_wbs_assignments", stdout=second_output)
         self.assertEqual(counts, (Assignment.objects.count(), AssignmentSkillTag.objects.count()))
-        self.assertIn("без изменений 512", second_output.getvalue())
+        self.assertIn("без изменений 528", second_output.getvalue())
 
         figure_task = next(item for item in TASKS if item["figure"] is not None)
         self.assertEqual(
@@ -153,7 +174,7 @@ class LoadWBSAssignmentsCommandTests(TestCase):
 
     def test_reload_removes_subtype_hint_and_disables_figure_tasks_in_arena(self):
         call_command("load_wbs_assignments", stdout=StringIO())
-        source_items = [*ASSIGNMENTS, *TASKS]
+        source_items = approved_items()
         titled_item = next(
             item for item in source_items if item.get("family") and item.get("subtype")
         )
@@ -206,7 +227,7 @@ class LoadWBSAssignmentsCommandTests(TestCase):
         ]
         before = (Assignment.objects.count(), AssignmentSkillTag.objects.count())
 
-        with patch("apps.content.wbs_loader.ASSIGNMENTS", [broken]):
+        with patch("apps.content.wbs_loader.approved_items", return_value=[broken]):
             with self.assertRaisesRegex(CommandError, "SK-MA-MISSING"):
                 call_command("load_wbs_assignments", stdout=StringIO())
 

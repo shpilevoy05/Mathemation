@@ -28,8 +28,8 @@ class EntryDiagnosticDataTests(SimpleTestCase):
         bank_refs = {item["wbs_id"] for item in (*ASSIGNMENTS, *TASKS)}
         self.assertEqual(len(TASK_REFS), 38)
         self.assertEqual(set(TASK_REFS) - bank_refs, set())
-        # These ids were copied from the №11 template, but are №12 tasks.
-        self.assertEqual(ege_number("N11-019"), 12)
+        # The bank metadata determines the number after the 2027 format switch.
+        self.assertEqual(ege_number("N11-019"), 11)
         self.assertEqual(estimated_minutes(TASK_REFS), 180)
         self.assertLessEqual(estimated_minutes(TASK_REFS), BUDGET_MINUTES)
 
@@ -51,7 +51,7 @@ class LoadEntryDiagnosticCommandTests(TestCase):
         )
         self.assertIn("38 задач, 180 мин", first.getvalue())
         self.assertIn("атомарных навыков", first.getvalue())
-        self.assertIn("№12: 3", first.getvalue())
+        self.assertIn("№11: 3", first.getvalue())
 
         second = StringIO()
         call_command("load_entry_diagnostic", stdout=second)

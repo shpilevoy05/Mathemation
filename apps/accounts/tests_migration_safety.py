@@ -17,6 +17,7 @@ DATA_IRREVERSIBLE_MIGRATIONS = {
     "gamification.0007_clear_flame_frame_description": "The prior description is not restored by design.",
     "knowledge.0007_renumber_ege_tasks_2027": "Merged task numbers cannot be split reliably.",
     "knowledge.0010_repair_ege_tasks_2027": "Replaced task links and profile data are not snapshotted.",
+    "knowledge.0014_apply_approved_exam_2027": "Previous task labels and profile links were not snapshotted.",
     "planning.0004_seed_named_trajectories": "Previous trajectory values are not recorded.",
     "practice.0008_merge_backlog_and_repair_reviews": "Original duplicate statuses and survivor fields are not snapshotted.",
 }

@@ -429,7 +429,7 @@ class MethodistProfileCoverageTests(TestCase):
         coverage = profile_coverage()
 
         self.assertEqual(
-            coverage["unmapped_numbers"], [6, 13, 15, 16, 17, 18, 19, 20]
+            coverage["unmapped_numbers"], [14, 15, 16, 17, 18, 19]
         )
         self.assertLess(coverage["mapped"], coverage["tasks"])
         self.assertGreater(coverage["unmapped_score"], 0)

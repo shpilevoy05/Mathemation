@@ -5,7 +5,7 @@ from django.test import TestCase
 
 from apps.accounts.models import User
 from apps.billing.models import PaymentMethod, Tariff
-from apps.content.models import Assignment, Homework
+from apps.content.models import Assignment, Homework, Lesson
 from apps.diagnostics.models import DiagnosticTest
 from apps.economy.models import ShopItem
 from apps.exams.models import ExamProfile
@@ -28,6 +28,7 @@ class BootstrapReferenceCommandTests(TestCase):
             PaymentMethod.objects.count(),
             ShopItem.objects.count(),
             Assignment.objects.count(),
+            Lesson.objects.count(),
         )
 
         call_command("bootstrap_reference", "--dry-run", stdout=output)
@@ -44,9 +45,11 @@ class BootstrapReferenceCommandTests(TestCase):
                 PaymentMethod.objects.count(),
                 ShopItem.objects.count(),
                 Assignment.objects.count(),
+                Lesson.objects.count(),
             ),
         )
         self.assertFalse(User.objects.exists())
+        self.assertFalse(Lesson.objects.exists())
 
     def test_creates_only_reference_data_and_is_idempotent(self):
         call_command("bootstrap_reference", stdout=StringIO())
@@ -58,6 +61,7 @@ class BootstrapReferenceCommandTests(TestCase):
             PaymentMethod.objects.count(),
             ShopItem.objects.count(),
             Assignment.objects.count(),
+            Lesson.objects.count(),
         )
 
         call_command("bootstrap_reference", stdout=StringIO())
@@ -72,10 +76,15 @@ class BootstrapReferenceCommandTests(TestCase):
                 PaymentMethod.objects.count(),
                 ShopItem.objects.count(),
                 Assignment.objects.count(),
+                Lesson.objects.count(),
             ),
         )
         self.assertTrue(all(count > 0 for count in counts))
-        self.assertEqual(Assignment.objects.exclude(source_ref="").count(), 512)
+        self.assertEqual(Assignment.objects.exclude(source_ref="").count(), 528)
+        self.assertEqual(Lesson.objects.count(), 15)
+        self.assertEqual(
+            Lesson.objects.filter(status=Lesson.Status.PUBLISHED).count(), 15
+        )
         # The blueprint is loaded after markup, so links reflect the unified
         # EGE-2027 task-number metadata rather than an empty/legacy graph.
         self.assertTrue(

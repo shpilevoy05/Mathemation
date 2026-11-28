@@ -5,6 +5,7 @@ from django.core.management.base import BaseCommand
 from django.db import transaction
 
 from apps.content.reference_data import seed_reference_data
+from apps.content.task12_lessons import load_task12_lessons
 from apps.content.wbs_loader import load_wbs_assignments
 from apps.knowledge.markup import MARKUP_SETS
 from apps.knowledge.markup_loader import load_markup
@@ -41,6 +42,8 @@ class Command(BaseCommand):
         assignments_report = load_wbs_assignments()
         for line in assignments_report.lines():
             self.stdout.write(line)
+        lessons = load_task12_lessons()
+        self.stdout.write(f"Уроков №12 в разметке: {len(lessons)}.")
         call_command("load_entry_diagnostic", stdout=self.stdout)
 
         if dry_run:

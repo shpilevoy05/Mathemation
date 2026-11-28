@@ -17,6 +17,7 @@ from django.utils import timezone
 
 from apps.accounts.models import ParentProfile, StudentProfile, User
 from apps.content.reference_data import seed_reference_data
+from apps.content.task12_lessons import load_task12_lessons
 from apps.content.wbs_loader import load_wbs_assignments
 from apps.gamification.services import generate_weekly_quests
 from apps.knowledge.markup_loader import load_markup
@@ -32,6 +33,7 @@ class Command(BaseCommand):
         load_markup("ege2027", dry_run=False, prune=False)
         profile, _reference_report = seed_reference_data()
         assignments_report = load_wbs_assignments()
+        load_task12_lessons()
         call_command("load_entry_diagnostic", stdout=self.stdout)
 
         student_user = self._user("student", User.Role.STUDENT)

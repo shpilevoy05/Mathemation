@@ -339,11 +339,17 @@ cron на TimeWeb:
 ```sh
 docker compose -f infra/production/docker-compose.yml run --rm release   python manage.py load_markup --dry-run
 docker compose -f infra/production/docker-compose.yml run --rm release   python manage.py load_markup
+docker compose -f infra/production/docker-compose.yml run --rm release   python manage.py load_task12_materials --dry-run
+docker compose -f infra/production/docker-compose.yml run --rm release   python manage.py load_task12_materials
 ```
 
 Сухой прогон обязателен: он показывает, что именно изменится в графе, по
 которому у учеников уже накоплено освоение. Команда идемпотентна — повторный
 запуск ничего не меняет и безопасен.
+
+`load_task12_materials` загружает задачи и текстовые уроки из проверенных
+разделов конспекта №12 после загрузки графа. Для новой базы те же данные
+загружает `bootstrap_reference`.
 
 Узлы, исчезнувшие из новой версии книги, не удаляются сами: они попадают в
 отчёт. Удалять их (`--prune`) стоит отдельным решением и только после того,

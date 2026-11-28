@@ -1,4 +1,4 @@
-"""Структура ЕГЭ-2027: 20 заданий, 33 первичных балла, шкала перевода."""
+"""Структура ЕГЭ-2027: 19 заданий, 32 первичных балла, шкала перевода."""
 
 from django.conf import settings
 from django.test import TestCase
@@ -18,40 +18,36 @@ from .models import ExamProfile, ExamTask, ExamTaskSkill
 class StructureTests(TestCase):
     """Числа структуры проверяются здесь, а не в голове у методиста."""
 
-    def test_twenty_tasks(self):
-        self.assertEqual(len(TASKS), 20)
+    def test_nineteen_tasks(self):
+        self.assertEqual(len(TASKS), 19)
 
-    def test_part_one_is_thirteen_tasks_by_one_point(self):
+    def test_part_one_is_twelve_tasks_by_one_point(self):
         part1 = [task for task in TASKS if task[1] == 1]
 
-        self.assertEqual([task[0] for task in part1], list(range(1, 14)))
-        self.assertEqual(len(part1), 13)
+        self.assertEqual([task[0] for task in part1], list(range(1, 13)))
+        self.assertEqual(len(part1), 12)
         self.assertTrue(all(task[2] == 1 for task in part1))
 
     def test_part_two_is_seven_tasks_and_twenty_points(self):
         part2 = [task for task in TASKS if task[1] == 2]
 
-        self.assertEqual([task[0] for task in part2], list(range(14, 21)))
+        self.assertEqual([task[0] for task in part2], list(range(13, 20)))
         self.assertEqual([task[2] for task in part2], [2, 3, 2, 2, 3, 4, 4])
         self.assertEqual(sum(task[2] for task in part2), 20)
 
     def test_numbers_are_consecutive(self):
-        self.assertEqual([task[0] for task in TASKS], list(range(1, 21)))
+        self.assertEqual([task[0] for task in TASKS], list(range(1, 20)))
 
     def test_maximum_primary_score(self):
-        self.assertEqual(MAX_PRIMARY_SCORE, 33)
+        self.assertEqual(MAX_PRIMARY_SCORE, 32)
 
     def test_new_tasks_are_in_place(self):
         titles = {number: title for number, _p, _s, _d, title in TASKS}
 
-        # Новое только задание 6; прежние 8, 12 и 16 поменяли место/формат.
-        self.assertIn("Случайная величина", titles[6])
-        self.assertEqual(titles[9], "Производная и первообразная по графику")
-        self.assertEqual(titles[13], "Экономическая задача и финансы (краткий ответ)")
-        self.assertEqual(
-            titles[17],
-            "Моделирование реальных ситуаций: алгебра и начала анализа",
-        )
+        self.assertEqual(titles[6], "Простейшие уравнения")
+        self.assertEqual(titles[8], "Производная и первообразная по графику")
+        self.assertEqual(titles[12], "Наибольшее и наименьшее значения функции")
+        self.assertEqual(titles[16], "Экономическая задача и финансы")
 
 
 class ScaleTests(TestCase):
@@ -90,13 +86,13 @@ class LoadTests(TestCase):
 
         profile = ExamProfile.active()
         self.assertEqual(profile.year, YEAR)
-        self.assertEqual(profile.max_primary_score, 33)
-        self.assertEqual(profile.tasks.count(), 20)
+        self.assertEqual(profile.max_primary_score, 32)
+        self.assertEqual(profile.tasks.count(), 19)
 
     def test_scale_is_marked_as_provisional(self):
         load_blueprint()
 
-        # Официальную шкалу на 33 балла Рособрнадзор ещё не публиковал:
+        # Официальную шкалу 2027 года Рособрнадзор ещё не публиковал:
         # выдавать приближение за неё нельзя.
         self.assertFalse(ExamProfile.active().scale_is_official)
 
@@ -121,7 +117,7 @@ class LoadTests(TestCase):
         load_blueprint()
 
         self.assertEqual(ExamProfile.objects.count(), 1)
-        self.assertEqual(ExamTask.objects.count(), 20)
+        self.assertEqual(ExamTask.objects.count(), 19)
         self.assertEqual(ExamTaskSkill.objects.count(), first)
 
     def test_dry_run_touches_nothing(self):
@@ -202,4 +198,4 @@ class ForecastNoticeTests(TestCase):
     def test_scale_covers_the_new_maximum(self):
         body = self.client.get("/forecast/").content.decode()
 
-        self.assertIn("первичных из 33", body)
+        self.assertIn("первичных из 32", body)

@@ -511,7 +511,7 @@ class StudentCabinetTests(TestCase):
         titles = {topic["title"] for topic in payload["topics"]}
 
         self.assertIn(self.node.title, titles)
-        self.assertEqual(len(payload["topics"]), 267)
+        self.assertEqual(len(payload["topics"]), 280)
         self.assertTrue(payload["links"])
         self.assertTrue(any(not link["met"] for link in payload["links"]))
 

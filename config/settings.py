@@ -4,6 +4,8 @@ from decimal import Decimal, InvalidOperation
 from email.utils import parseaddr
 from pathlib import Path
 
+from apps.exams.format_2027 import MAX_PRIMARY_SCORE, PRIMARY_TO_SCALED
+
 
 def _env_bool(name: str, default: bool) -> bool:
     value = os.environ.get(name)
@@ -562,11 +564,6 @@ DECAY_GRACE_DAYS = 14
 DECAY_RATE_PER_DAY = 0.02
 
 # --- Score forecast ---
-# Запасные значения на случай, когда профиль экзамена ещё не загружен в базу:
-# структура живёт в `apps/exams/blueprint.py`, и тест следит, чтобы эти два
-# места не разъезжались. Считает прогноз всегда профиль, а не настройки.
-# 13 заданий части 1 по баллу плюс 20 баллов части 2.
-MAX_PRIMARY_SCORE = 33
 # EMA weight of the latest mock when calibrating a forecast.
 FORECAST_CALIBRATION_ALPHA = 0.3
 # Bootstrap IRT 2PL parameters; real attempt logs can calibrate them later.
@@ -574,15 +571,6 @@ IRT_THETA_SCALE = 6.0
 IRT_DIFFICULTY_STEP = 1.2
 IRT_DEFAULT_DISCRIMINATION = 1.0
 IRT_GUESS = 0.0
-# Таблица перевода первичных баллов в тестовые. Официальную публикует
-# Рособрнадзор отдельным документом и позже спецификации; пока её нет, здесь
-# приближение, полученное из прежней шкалы по структуре экзамена (часть 1
-# растянута с 12 заданий на 13, часть 2 сдвинута на балл).
-PRIMARY_TO_SCALED = [
-    0, 5, 8, 13, 17, 20, 25, 30, 35, 41, 46, 51, 56, 62,
-    68, 70, 72, 74, 76, 78, 80, 82, 84, 86, 88, 90, 92, 94, 96, 98, 99,
-    100, 100, 100,
-]
 # Ceiling simulation: сколько часов нужно на освоение одного узла и до какого
 # уровня mastery реалистично довести узел до экзамена.
 HOURS_PER_NODE = 2

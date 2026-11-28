@@ -4,11 +4,10 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
-from apps.content.wbs_assignments import ASSIGNMENTS
-from apps.content.wbs_task_bank import TASKS
+from apps.content.approved_wbs import approved_items
 
 
-# Предложение лида на основе 235 минут на 20 заданий и темпа части 1
+# Предложение лида на основе 235 минут на 19 заданий и темпа части 1
 # в 60–90 минут; нормы должны быть подтверждены владельцем продукта.
 TIME_NORMS = {
     1: 5,
@@ -16,12 +15,12 @@ TIME_NORMS = {
     3: 5,
     4: 3,
     5: 6,
+    6: 4,
     7: 4,
     8: 4,
-    9: 4,
-    10: 6,
-    11: 8,
-    12: 6,
+    9: 6,
+    10: 8,
+    11: 6,
 }
 BUDGET_MINUTES = 180
 ENTRY_DIAGNOSTIC_TITLE = "Входная диагностика"
@@ -68,7 +67,7 @@ TASK_REFS = (
 )
 
 _EGE_NUMBER_BY_REF = {
-    item["wbs_id"]: item["ege_task"] for item in (*ASSIGNMENTS, *TASKS)
+    item["wbs_id"]: item["ege_task"] for item in approved_items()
 }
 
 
