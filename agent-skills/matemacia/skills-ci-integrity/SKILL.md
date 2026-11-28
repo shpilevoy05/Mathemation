@@ -3,10 +3,10 @@ name: skills-ci-integrity
 description: Проверка целостности системы навыков в CI — связь vendor-скиллов с lock-файлом, полные commit SHA, соответствие установленной версии, структура и метаданные собственных скиллов, идентичность каталогов установки, routing-тесты и golden tasks. Использовать в pull request, перед merge и перед релизом.
 metadata:
   owner: platform-engineering
-  version: 1.0.0
+  version: 1.0.1
   status: active
   criticality: critical
-  last_reviewed: 2026-07-30
+  last_reviewed: 2026-11-28
   review_cycle_days: 90
   applies_to:
     - claude-code
@@ -30,7 +30,7 @@ metadata:
 тем же lock-файлом даёт тот же набор скиллов того же содержания. Результат —
 `PASS` или `FAIL`; `FAIL` блокирует merge и release.
 
-Реализация — `agent-skills/scripts/ci-integrity.ps1` (12 проверок, без запуска
+Реализация — `scripts/skills-ci.ps1` (логика — `scripts/lib/skills_ci.py`) (12 проверок, без запуска
 агентов).
 
 ## Когда активируется
@@ -63,10 +63,10 @@ metadata:
 ## Обязательные проверки
 
 1. Каждый vendor-skill связан с записью в `skills.lock.yaml`.
-2. Для каждого источника указан полный commit SHA и аудит с verdict `PASS`.
-3. Фактическая версия соответствует lock-файлу (маркер `.source.yaml`).
+2. Для каждого источника указаны полный commit SHA, дата `reviewed_at` и результат аудита.
+3. Реестр `skills.lock.yaml` не пуст.
 4. Повторный аудит не возвращает `BLOCK`.
-5. Количество установленных навыков соответствует `expected_skill_count`.
+5. Количество установленных навыков равно числу собственных скиллов плюс vendor-скиллов из реестра.
 6. `.claude/skills` и `.agents/skills` содержат одинаковый набор.
 7. В `agent-skills/vendor` нет ручных незакоммиченных изменений.
 8. Каждый собственный skill имеет обязательную структуру.
@@ -131,5 +131,5 @@ FAIL — merge или release блокируется.
 
 ```powershell
 powershell -File agent-skills\scripts\install-skills.ps1
-powershell -File agent-skills\scripts\ci-integrity.ps1
+powershell -File scripts\skills-ci.ps1
 ```

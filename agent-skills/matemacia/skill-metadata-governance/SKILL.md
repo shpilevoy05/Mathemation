@@ -3,10 +3,10 @@ name: skill-metadata-governance
 description: Единые метаданные, владельцы, версии и статусы для собственных навыков Математики, включая семантическое версионирование и усиленное ревью критических скиллов. Использовать при создании скилла, изменении его правил или области применения, смене владельца и статуса, а также при просроченном ревью.
 metadata:
   owner: platform-engineering
-  version: 1.0.0
+  version: 1.0.1
   status: active
   criticality: medium
-  last_reviewed: 2026-07-30
+  last_reviewed: 2026-11-28
   review_cycle_days: 90
   applies_to:
     - claude-code
@@ -152,5 +152,5 @@ frontmatter (их читает агент), остальные поля — в �
 
 ```powershell
 powershell -File agent-skills\scripts\validate-all.ps1 -Strict
-powershell -File agent-skills\scripts\ci-integrity.ps1
+powershell -File scripts\skills-ci.ps1
 ```

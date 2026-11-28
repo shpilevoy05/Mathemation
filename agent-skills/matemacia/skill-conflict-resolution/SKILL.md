@@ -3,10 +3,10 @@ name: skill-conflict-resolution
 description: Разрешение конфликтов между собственными и внешними навыками по явной иерархии приоритетов Математики. Использовать когда два и более скилла дают противоречащие указания, когда vendor-скилл предлагает решение против продуктового инварианта и когда неясно, чью инструкцию применять первой.
 metadata:
   owner: platform-engineering
-  version: 1.0.0
+  version: 1.0.1
   status: active
   criticality: critical
-  last_reviewed: 2026-07-30
+  last_reviewed: 2026-11-28
   review_cycle_days: 90
   applies_to:
     - claude-code
@@ -139,6 +139,6 @@ constraints_preserved:
 ## Проверка
 
 ```powershell
-powershell -File agent-skills\scripts\validate-skill.ps1 agent-skills\matemacia\skills-governance\skill-conflict-resolution
+powershell -File scripts\validate-skills.ps1 agent-skills\matemacia\skill-conflict-resolution
 python agent-skills\scripts\lib\routing_eval.py --cases agent-skills\tests\conflicts
 ```

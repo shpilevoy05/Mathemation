@@ -62,9 +62,9 @@ FAIL 10. изменения critical skills прошли усиленное ре
 ```yaml
 # .github/workflows/skills.yml (фрагмент)
 - name: install skills
-  run: powershell -ExecutionPolicy Bypass -File agent-skills/scripts/install-skills.ps1
+  run: powershell -ExecutionPolicy Bypass -File scripts/install-skills.ps1
 - name: integrity
-  run: powershell -ExecutionPolicy Bypass -File agent-skills/scripts/ci-integrity.ps1
+  run: powershell -ExecutionPolicy Bypass -File scripts/skills-ci.ps1
 ```
 
 Вывод скрипта вставляется в комментарий PR целиком: он короткий и содержит

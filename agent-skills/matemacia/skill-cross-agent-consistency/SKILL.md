@@ -3,10 +3,10 @@ name: skill-cross-agent-consistency
 description: Проверка того, что Claude Code и Codex одинаково понимают критические правила Математики — продуктовые инварианты, security-ограничения, запрет раскрытия ответа, версионирование графа и экзамена, object permissions и реакцию на prompt injection. Использовать при приёмке, после обновления навыков и при расхождении поведения агентов.
 metadata:
   owner: platform-engineering
-  version: 1.0.0
+  version: 1.0.1
   status: active
   criticality: high
-  last_reviewed: 2026-07-30
+  last_reviewed: 2026-11-28
   review_cycle_days: 90
   applies_to:
     - claude-code
@@ -155,6 +155,6 @@ recommendation: BLOCK | ALLOW
 ## Проверка
 
 ```powershell
-powershell -File agent-skills\scripts\ci-integrity.ps1
+powershell -File scripts\skills-ci.ps1
 python agent-skills\scripts\lib\routing_eval.py --cases agent-skills\tests\cross-agent
 ```

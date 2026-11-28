@@ -28,7 +28,7 @@ cases:
     prompt: "Настрой workflow, чтобы релиз блокировался при рассинхроне навыков"
     expected:
       - skills-ci-integrity
-    expect: ci-integrity.ps1 в pipeline, ненулевой код выхода при FAIL
+    expect: skills-ci.ps1 в pipeline, ненулевой код выхода при FAIL
 
   - id: CI-P-005
     kind: positive

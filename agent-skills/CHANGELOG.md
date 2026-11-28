@@ -1,5 +1,31 @@
 # Changelog системы навыков
 
+## 2026-11-28
+
+Плановое ревью 12 governance-скиллов: 90-дневный цикл от 2026-07-30 истёк
+2026-10-28, и `validate-skills.ps1 -Strict` в CI начал падать на
+предупреждениях. Валидаторы всех двенадцати (`scripts/validate.ps1`) проходят;
+ревью нашло дрейф документации относительно раскладки ствола 2026-08-01.
+
+- skill-acceptance-suite 1.0.1 (patch): команды указывают на `scripts/skills-ci.ps1`, `scripts/validate-skills.ps1` и `scripts/lib/*` вместо несуществующих `agent-skills/scripts/*` и `skills-governance/`. Ревью: platform-engineering (Claude).
+- skill-conflict-resolution 1.0.1 (patch): команды указывают на `scripts/skills-ci.ps1`, `scripts/validate-skills.ps1` и `scripts/lib/*` вместо несуществующих `agent-skills/scripts/*` и `skills-governance/`. Ревью: platform-engineering (Claude).
+- skill-cross-agent-consistency 1.0.1 (patch): команды указывают на `scripts/skills-ci.ps1`, `scripts/validate-skills.ps1` и `scripts/lib/*` вместо несуществующих `agent-skills/scripts/*` и `skills-governance/`. Ревью: platform-engineering (Claude).
+- skill-deprecation-and-cleanup 1.0.1 (patch): команды указывают на `scripts/skills-ci.ps1`, `scripts/validate-skills.ps1` и `scripts/lib/*` вместо несуществующих `agent-skills/scripts/*` и `skills-governance/`. Ревью: platform-engineering (Claude).
+- skill-golden-task-runner 1.0.1 (patch): команды указывают на `scripts/skills-ci.ps1`, `scripts/validate-skills.ps1` и `scripts/lib/*` вместо несуществующих `agent-skills/scripts/*` и `skills-governance/`. Ревью: platform-engineering (Claude).
+- skill-metadata-governance 1.0.1 (patch): команды указывают на `scripts/skills-ci.ps1`, `scripts/validate-skills.ps1` и `scripts/lib/*` вместо несуществующих `agent-skills/scripts/*` и `skills-governance/`. Ревью: platform-engineering (Claude).
+- skill-observability-and-usage-analytics 1.0.1 (patch): команды указывают на `scripts/skills-ci.ps1`, `scripts/validate-skills.ps1` и `scripts/lib/*` вместо несуществующих `agent-skills/scripts/*` и `skills-governance/`. Ревью: platform-engineering (Claude).
+- skill-routing-evaluation 1.0.1 (patch): команды указывают на `scripts/skills-ci.ps1`, `scripts/validate-skills.ps1` и `scripts/lib/*` вместо несуществующих `agent-skills/scripts/*` и `skills-governance/`. Ревью: platform-engineering (Claude).
+- skill-supply-chain-audit 1.0.1 (patch): команды указывают на `scripts/skills-ci.ps1`, `scripts/validate-skills.ps1` и `scripts/lib/*` вместо несуществующих `agent-skills/scripts/*` и `skills-governance/`. Ревью: platform-engineering (Claude).
+- skill-structure-validator 1.0.1 (patch): реализация — `scripts/validate-skills.ps1`
+  и `scripts/lib/validate_skill.py`. Ревью: platform-engineering (Claude).
+- skill-vendor-update-governance 1.0.1 (patch): версия vendor-источника фиксируется
+  записью в `skills.lock.yaml`, маркера `.source.yaml` в стволе нет; пример
+  переписан под формат реестра. Ревью: platform-engineering (Claude).
+- skills-ci-integrity 1.0.1 (patch): список проверок приведён к
+  `scripts/lib/skills_ci.py` — проверка 2 требует SHA, `reviewed_at` и результат
+  аудита, проверка 3 — непустой реестр, проверка 5 — число установленных скиллов
+  равно собственным плюс vendor. Ревью: platform-engineering (Claude).
+
 ## 2026-08-01
 
 Governance-подсистема перенесена в систему навыков платформы: 12 скиллов лежат

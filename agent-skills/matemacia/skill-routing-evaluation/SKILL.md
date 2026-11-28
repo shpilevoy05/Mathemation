@@ -3,10 +3,10 @@ name: skill-routing-evaluation
 description: Проверка того, что Claude Code и Codex выбирают правильные скиллы для пользовательской задачи. Использовать при создании нового скилла, изменении его описания или области применения, появлении пересечений между навыками, регулярной активации нерелевантного скилла и при плановой приёмке системы навыков.
 metadata:
   owner: platform-engineering
-  version: 1.0.0
+  version: 1.0.1
   status: active
   criticality: high
-  last_reviewed: 2026-07-30
+  last_reviewed: 2026-11-28
   review_cycle_days: 90
   applies_to:
     - claude-code
@@ -28,7 +28,7 @@ metadata:
 задач с ручным выбором и расхождения между Claude Code и Codex.
 
 Набор кейсов живёт в [tests/routing](../../tests/routing), инструмент подсчёта —
-`agent-skills/scripts/lib/routing_eval.py`.
+`scripts/lib/routing_eval.py`.
 
 ## Когда активируется
 
@@ -89,7 +89,7 @@ observations:
 2. Прогнать кейсы на Claude Code и на Codex, записав фактически выбранные
    скиллы и порядок их применения (см. `skill-golden-task-runner`).
 3. Посчитать метрики:
-   `python agent-skills/scripts/lib/routing_eval.py --cases agent-skills/tests/routing --check-coverage --run <прогон>`.
+   `python scripts/lib/routing_eval.py --cases agent-skills/tests/routing --check-coverage --run <прогон>`.
 4. Сравнить с целевыми значениями.
 5. Для каждого провала указать причину: слишком широкое описание, отсутствие
    negative-условий, пересечение областей, конкуренция с vendor-скиллом.
@@ -162,5 +162,5 @@ False positive rate:                    <= 0.10
 
 ```powershell
 python agent-skills\scripts\lib\routing_eval.py --cases agent-skills\tests\routing --check-coverage
-powershell -File agent-skills\scripts\validate-skill.ps1 agent-skills\matemacia\skills-governance\skill-routing-evaluation
+powershell -File scripts\validate-skills.ps1 agent-skills\matemacia\skill-routing-evaluation
 ```

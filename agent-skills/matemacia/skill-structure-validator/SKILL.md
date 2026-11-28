@@ -3,10 +3,10 @@ name: skill-structure-validator
 description: Автоматическая проверка качества и полноты каждого SKILL.md — назначение, условия активации и негативные кейсы, входы и выходы, запреты, зависимости, критерии приёмки, отсутствие слишком широких описаний и абсолютных путей. Использовать при создании и правке любого скилла и перед его включением в lock-файл.
 metadata:
   owner: platform-engineering
-  version: 1.0.0
+  version: 1.0.1
   status: active
   criticality: high
-  last_reviewed: 2026-07-30
+  last_reviewed: 2026-11-28
   review_cycle_days: 90
   applies_to:
     - claude-code
@@ -27,7 +27,7 @@ metadata:
 без условий активации, без негативных кейсов, со слишком широким описанием, с
 битыми ссылками или с путями конкретной машины.
 
-Реализация — `agent-skills/scripts/validate-skill.ps1`
+Реализация — `scripts/validate-skills.ps1` (логика — `scripts/lib/validate_skill.py`)
 (логика в `scripts/lib/validate_skill.py`).
 
 ## Когда активируется

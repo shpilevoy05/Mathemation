@@ -3,10 +3,10 @@ name: skill-golden-task-runner
 description: Единообразный запуск реальных контрольных задач и сбор результатов — выбранные скиллы, порядок применения, прочитанные файлы, внесённые изменения, соблюдённые и нарушенные инварианты, время, расход токенов и вердикт ревьюера. Использовать при прогоне golden tasks, сравнении агентов и проверке качества после обновления vendor-репозиториев.
 metadata:
   owner: platform-engineering
-  version: 1.0.0
+  version: 1.0.1
   status: active
   criticality: medium
-  last_reviewed: 2026-07-30
+  last_reviewed: 2026-11-28
   review_cycle_days: 90
   applies_to:
     - claude-code
@@ -140,5 +140,5 @@ review_notes: ...
 
 ```powershell
 python agent-skills\scripts\lib\routing_eval.py --cases agent-skills\tests\routing --check-coverage
-powershell -File agent-skills\scripts\validate-skill.ps1 agent-skills\matemacia\skills-governance\skill-golden-task-runner
+powershell -File scripts\validate-skills.ps1 agent-skills\matemacia\skill-golden-task-runner
 ```

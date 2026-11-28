@@ -3,10 +3,10 @@ name: skill-deprecation-and-cleanup
 description: Контролируемое удаление, объединение или замена устаревших навыков с переходным периодом, обновлением зависимостей и записью в changelog. Использовать когда скилл не используется, полностью дублируется другим, его источник не поддерживается, рекомендации противоречат архитектуре или он даёт много ложных активаций.
 metadata:
   owner: platform-engineering
-  version: 1.0.0
+  version: 1.0.1
   status: active
   criticality: medium
-  last_reviewed: 2026-07-30
+  last_reviewed: 2026-11-28
   review_cycle_days: 90
   applies_to:
     - claude-code
@@ -129,6 +129,6 @@ changelog_entry: "2026-07-30 vendor-generic-refactoring deprecated → matemacia
 
 ```powershell
 powershell -File agent-skills\scripts\validate-all.ps1
-powershell -File agent-skills\scripts\ci-integrity.ps1
+powershell -File scripts\skills-ci.ps1
 python agent-skills\scripts\lib\routing_eval.py --cases agent-skills\tests\routing --check-coverage
 ```

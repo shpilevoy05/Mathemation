@@ -3,10 +3,10 @@ name: skill-observability-and-usage-analytics
 description: Сбор и анализ данных о фактическом использовании системы навыков — частота активации, доля успешных задач, число конфликтов и ручных переопределений, время и расход токенов, неиспользуемые и ошибочно активирующиеся скиллы. Использовать при подготовке ежемесячного отчёта и при решении об объединении или удалении навыков.
 metadata:
   owner: platform-engineering
-  version: 1.0.0
+  version: 1.0.1
   status: active
   criticality: low
-  last_reviewed: 2026-07-30
+  last_reviewed: 2026-11-28
   review_cycle_days: 90
   applies_to:
     - claude-code
@@ -132,5 +132,5 @@ metadata:
 ## Проверка
 
 ```powershell
-powershell -File agent-skills\scripts\validate-skill.ps1 agent-skills\matemacia\skills-governance\skill-observability-and-usage-analytics
+powershell -File scripts\validate-skills.ps1 agent-skills\matemacia\skill-observability-and-usage-analytics
 ```

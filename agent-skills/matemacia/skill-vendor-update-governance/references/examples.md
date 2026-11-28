@@ -57,24 +57,28 @@ decision: ROLLBACK
 reason: "Регрессия high; возврат к предыдущему SHA, задача на форк компонента"
 ```
 
-## 4. Маркер установленной версии
+## 4. Запись об установленной версии
 
-`agent-skills/vendor/acme-postgres-best-practices/.source.yaml`:
+Версия vendor-источника фиксируется записью в `skills.lock.yaml`:
 
 ```yaml
-repository: acme/postgres-best-practices
-commit_sha: 7c2e9b4a1f6d0c3e8b5a2d7f4c1e6b9a3d0f5c28
-installed_at: 2026-07-30
-audit_report: reports/audits/acme-postgres-best-practices-7c2e9b4.yaml
+  - name: acme-postgres
+    repository: acme/postgres-best-practices
+    commit: "7c2e9b4a1f6d0c3e8b5a2d7f4c1e6b9a3d0f5c28"
+    reviewed_at: "2026-07-30"
+    audit: "чисто; отчёт reports/audits/acme-postgres-best-practices-7c2e9b4.yaml"
+    vendor_dir: acme
+    accepted_findings: []
+    enabled_for: [claude, codex]
 ```
 
-Проверка 3 в CI сравнивает этот файл с lock-файлом.
+Проверки 1–2 CI сверяют vendor-каталоги и поля этой записи.
 
 ## 5. Восстановление после git clone
 
 ```powershell
 powershell -File agent-skills\scripts\install-skills.ps1
-powershell -File agent-skills\scripts\ci-integrity.ps1
+powershell -File scripts\skills-ci.ps1
 ```
 
 Каталоги установки не коммитятся: их состав целиком определяется lock-файлом.

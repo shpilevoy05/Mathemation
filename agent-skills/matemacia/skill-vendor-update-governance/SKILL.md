@@ -3,10 +3,10 @@ name: skill-vendor-update-governance
 description: Управляемое обновление внешних навыков с сохранением воспроизводимости — фиксация commit SHA, аудит, сравнение версий, обновление skills.lock.yaml, переустановка и регрессионные тесты. Использовать при обновлении vendor-репозиториев, переносе системы навыков на новую машину и восстановлении навыков после git clone.
 metadata:
   owner: platform-engineering
-  version: 1.0.0
+  version: 1.0.1
   status: active
   criticality: high
-  last_reviewed: 2026-07-30
+  last_reviewed: 2026-11-28
   review_cycle_days: 90
   applies_to:
     - claude-code
@@ -64,13 +64,15 @@ metadata:
    списка; изменения в скриптах и разрешениях читаются построчно.
 6. Обновить `skills.lock.yaml`: SHA, дату и verdict аудита, ссылку на отчёт,
    `expected_skill_count` при изменении состава.
-7. Запустить `agent-skills/scripts/install-skills.ps1`.
+7. Запустить `scripts/install-skills.ps1`.
 8. Запустить routing- и regression-тесты (`skill-routing-evaluation`,
    `skill-golden-task-runner`).
 9. Сформировать отчёт об обновлении и сохранить его в `reports/audits/`.
 
-Маркер установленной версии `agent-skills/vendor/<owner>-<repo>/.source.yaml`
-содержит repository и SHA — по нему CI проверяет соответствие lock-файлу.
+Установленная версия фиксируется только записью в `skills.lock.yaml`
+(`repository`, `commit`, `reviewed_at`, `audit`, `vendor_dir`); CI сверяет
+vendor-каталоги с реестром (проверки 1–2) и запрещает незакоммиченные правки в
+них (проверка 7).
 Примеры — в [references/examples.md](references/examples.md).
 
 ## Ожидаемый результат
@@ -138,6 +140,6 @@ decision: ADOPT | ROLLBACK | HOLD
 
 ```powershell
 powershell -File agent-skills\scripts\install-skills.ps1 -WhatIfOnly
-powershell -File agent-skills\scripts\ci-integrity.ps1
+powershell -File scripts\skills-ci.ps1
 python agent-skills\scripts\lib\supply_chain_scan.py agent-skills\vendor
 ```

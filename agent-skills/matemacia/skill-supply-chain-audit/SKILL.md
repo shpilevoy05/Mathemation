@@ -3,10 +3,10 @@ name: skill-supply-chain-audit
 description: Комплексный аудит стороннего скилла или репозитория до подключения в agent-skills/vendor. Использовать при добавлении нового внешнего источника, смене commit SHA уже подключённого источника, изменении исполняемых скриптов внутри vendor-скилла и при расхождении локального содержимого с skills.lock.yaml.
 metadata:
   owner: platform-engineering
-  version: 1.0.0
+  version: 1.0.1
   status: active
   criticality: critical
-  last_reviewed: 2026-07-30
+  last_reviewed: 2026-11-28
   review_cycle_days: 90
   applies_to:
     - claude-code
@@ -62,7 +62,7 @@ metadata:
 1. Зафиксировать `repository` и полный `commit_sha`.
 2. Выгрузить содержимое в отдельный каталог вне целевых каталогов установки.
 3. Запустить статический скан:
-   `python agent-skills/scripts/lib/supply_chain_scan.py <каталог> --repository owner/repo --sha <sha>`.
+   `python scripts/lib/supply_chain_scan.py <каталог> --repository owner/repo --sha <sha>`.
 4. Прочитать целиком каждый `SKILL.md` и каждый файл в `scripts/` — скан
    даёт кандидатов, но не выводы.
 5. Проверить обязательный перечень рисков:
@@ -150,6 +150,6 @@ Vendor-скилл никогда не переопределяет решени�
 ## Проверка
 
 ```powershell
-powershell -File agent-skills\scripts\validate-skill.ps1 agent-skills\matemacia\skills-governance\skill-supply-chain-audit
+powershell -File scripts\validate-skills.ps1 agent-skills\matemacia\skill-supply-chain-audit
 python agent-skills\scripts\lib\supply_chain_scan.py agent-skills\vendor
 ```

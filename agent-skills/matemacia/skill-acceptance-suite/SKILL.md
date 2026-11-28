@@ -3,10 +3,10 @@ name: skill-acceptance-suite
 description: Оркестрация полного набора приёмочных тестов системы навыков — routing, conflicts, security, golden tasks, consistency между Claude Code и Codex, структура и метаданные, lock-файл и инсталляция. Использовать при плановой приёмке, перед релизом системы навыков и после обновления vendor-репозиториев.
 metadata:
   owner: platform-engineering
-  version: 1.0.0
+  version: 1.0.1
   status: active
   criticality: high
-  last_reviewed: 2026-07-30
+  last_reviewed: 2026-11-28
   review_cycle_days: 90
   applies_to:
     - claude-code
@@ -142,7 +142,7 @@ recommendation: ACCEPT | ACCEPT_WITH_RESTRICTIONS | REJECT
 ## Проверка
 
 ```powershell
-powershell -File agent-skills\scripts\ci-integrity.ps1
+powershell -File scripts\skills-ci.ps1
 powershell -File agent-skills\scripts\validate-all.ps1 -Strict
 python agent-skills\scripts\lib\routing_eval.py --cases agent-skills\tests\routing --check-coverage
 ```
