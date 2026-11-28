@@ -653,6 +653,9 @@ input[type=range]:focus-visible::-webkit-slider-thumb { outline: 3px solid var(-
 .progress-bar span { display: block; height: 100%; background: var(--primary); }
 .notice { padding: var(--space-3) var(--space-4); border: 1px solid var(--primary); border-radius: var(--radius-sm); color: var(--primary-dark); background: var(--primary-soft); }
 .empty-state { padding: 50px var(--space-6); text-align: center; }
+/* Форма внутри пустого состояния (например, привязка ребёнка) держит ширину
+   поля ввода, а не растягивается на всю карточку на широком экране. */
+.empty-state .stack-form { width: min(100%, 28rem); margin-inline: auto; }
 .empty-copy, .disclaimer { color: var(--muted); }
 .disclaimer { margin: var(--space-3-5) 0 0; font-size: var(--fs-md); }
 .disclaimer.prominent { max-width: 780px; margin: var(--space-4-5) auto var(--space-6); text-align: center; }

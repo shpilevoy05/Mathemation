@@ -298,6 +298,7 @@ urlpatterns = [
     path("mocks/run/<int:result_id>/", web_views.mock_run, name="mock_run"),
     path("mocks/result/<int:result_id>/", web_views.mock_result, name="mock_result"),
     path("parent/", web_views.parent_dashboard, name="parent_dashboard"),
+    path("parent/link/", account_views.parent_link, name="parent_link"),
     path("expert/", web_views.expert_queue, name="expert_queue"),
     path("expert/review/<int:review_id>/", web_views.expert_review, name="expert_review"),
     path("methodist/", web_views.methodist_dashboard, name="methodist_dashboard"),

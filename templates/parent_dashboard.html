@@ -3,10 +3,27 @@
 {% block title %}Родительский кабинет — Матемация{% endblock %}
 {% block content %}
 {% if not parent %}<section class="empty-state"><h1>Родительский кабинет</h1><p>Для этого аккаунта родительский кабинет недоступен.</p></section>
-{% elif not child %}<section class="empty-state"><h1>Родительский кабинет</h1><p>К профилю пока не привязан ученик.</p></section>
+{% elif not child %}
+  <section class="empty-state">
+    <h1>Родительский кабинет</h1>
+    <p>К профилю пока не привязан ученик.</p>
+    <p>Попросите ребёнка: Настройки → Родители → «Пригласить родителя», и введите код.</p>
+    <form method="post" action="{% url 'parent_link' %}" class="stack-form" novalidate>
+      {% csrf_token %}
+      {% if parent_link_form.non_field_errors %}<p class="form-error">{{ parent_link_form.non_field_errors|join:" " }}</p>{% endif %}
+      <label for="{{ parent_link_form.code.id_for_label }}">{{ parent_link_form.code.label }}</label>
+      {{ parent_link_form.code }}
+      {% if parent_link_form.code.errors %}<p class="form-error">{{ parent_link_form.code.errors|join:" " }}</p>{% endif %}
+      <div class="consent-list">
+        <label for="{{ parent_link_form.parent_child_consent.id_for_label }}">{{ parent_link_form.parent_child_consent }}<span>{{ parent_link_form.parent_child_consent.label }}</span></label>
+      </div>
+      {% if parent_link_form.parent_child_consent.errors %}<p class="form-error">{{ parent_link_form.parent_child_consent.errors|join:" " }}</p>{% endif %}
+      <button class="button button-primary" type="submit">Подключить ребёнка</button>
+    </form>
+  </section>
 {% else %}
   <section class="parent-hero card">
-    <div><p class="eyebrow">Родительский отчёт</p><h1>{{ child.user.get_full_name|default:child.user.username }}: итоги недели</h1><p>Неделя {{ report.week_start|date:"d.m" }}–{{ week_end|date:"d.m.Y" }}</p></div>
+    <div><p class="eyebrow">Родительский отчёт</p><h1>{{ child.user.get_full_name|default:child.user.username }}: итоги недели</h1><p>Неделя {{ report.week_start|date:"d.m" }}–{{ week_end|date:"d.m.Y" }}</p><p><a href="{% url 'parent_link' %}">Подключить ещё ребёнка</a></p></div>
     <div class="gauge-wrap">
       <svg class="gauge gauge-svg" viewBox="0 0 200 110" width="200" height="110" role="img" aria-label="Прогноз {{ report_data.dynamics.current_predicted_score|default:0 }} из 100">
         <defs><linearGradient id="gaugeGrad" x1="0" y1="0" x2="1" y2="0"><stop class="gauge-stop-from" offset="0"/><stop class="gauge-stop-to" offset="1"/></linearGradient></defs>

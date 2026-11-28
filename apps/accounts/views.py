@@ -7,7 +7,7 @@ from django.contrib import messages
 from django.contrib.auth import login, update_session_auth_hash
 from django.contrib.auth.forms import PasswordChangeForm
 from django.contrib.auth.views import LoginView, PasswordResetConfirmView, PasswordResetView
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.shortcuts import redirect, render
 from django.urls import reverse, reverse_lazy
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -18,7 +18,7 @@ from .forms import (
     AccountSettingsForm, CanonicalAuthenticationForm, InviteRegistrationForm,
     OpenSignupForm, ParentInviteAcceptanceForm, TwoFactorCodeForm,
 )
-from .models import Invite
+from .models import Invite, User
 from .services import (
     accept_invite,
     accept_parent_invite,
@@ -200,28 +200,12 @@ def register_by_invite(request, code: str = ""):
     """
     if request.user.is_authenticated:
         if code and hasattr(request.user, "parent_profile"):
-            invite = Invite.objects.select_related("for_student__user").filter(code=code).first()
-            error = ""
-            parent_form = ParentInviteAcceptanceForm(request.POST or None)
-            if request.method == "POST" and invite is not None and parent_form.is_valid():
-                try:
-                    accept_parent_invite(
-                        invite,
-                        request.user.parent_profile,
-                        parent_child_consent=parent_form.cleaned_data["parent_child_consent"],
-                        consent_ip=client_ip(request),
-                        consent_user_agent=request.META.get("HTTP_USER_AGENT", ""),
-                    )
-                except ValidationError as exc:
-                    error = " ".join(exc.messages)
-                else:
-                    messages.success(request, "Ребёнок добавлен в ваш аккаунт.")
-                    return redirect("parent_dashboard")
-            elif invite is None:
-                error = "Код приглашения не найден."
+            parent_form, invite, accepted = _parent_invite_attempt(request, code=code)
+            if accepted:
+                messages.success(request, "Ребёнок добавлен в ваш аккаунт.")
+                return redirect("parent_dashboard")
             return render(request, "registration/register.html", {
                 "parent_invite": invite,
-                "parent_invite_error": error,
                 "parent_form": parent_form,
                 "hide_nav": True,
             })
@@ -263,6 +247,73 @@ def register_by_invite(request, code: str = ""):
         "registration/register.html",
         {"form": form, "login_url": reverse("login")},
     )
+
+
+def _parent_invite_attempt(request, *, code: str | None = None):
+    """Validate and accept a parent invite through either parent entry point."""
+    form = ParentInviteAcceptanceForm(request.POST or None, code=code)
+    invite = None
+    accepted = False
+
+    if request.method == "GET":
+        if code:
+            invite = Invite.objects.select_related("for_student__user").filter(code=code).first()
+            if invite is None:
+                form.add_error(None, "Код приглашения не найден.")
+        return form, invite, accepted
+
+    senders = [f"ip:{client_ip(request)}", f"user:{request.user.pk}"]
+    if invite_guard.is_blocked(senders):
+        logger.warning("invite blocked: senders=%s", senders)
+        form.add_error(None, INVITE_BLOCKED_MESSAGE)
+        return form, invite, accepted
+
+    if not form.is_valid():
+        return form, invite, accepted
+
+    invite = (
+        Invite.objects.select_related("for_student__user")
+        .filter(code=form.cleaned_data["code"])
+        .first()
+    )
+    if invite is None:
+        invite_guard.register_failure(senders)
+        form.add_error(None, "Код приглашения не найден.")
+        return form, invite, accepted
+
+    try:
+        accept_parent_invite(
+            invite,
+            request.user.parent_profile,
+            parent_child_consent=form.cleaned_data["parent_child_consent"],
+            consent_ip=client_ip(request),
+            consent_user_agent=request.META.get("HTTP_USER_AGENT", ""),
+        )
+    except ValidationError as exc:
+        invite_guard.register_failure(senders)
+        form.add_error(None, " ".join(exc.messages))
+    else:
+        invite_guard.reset(senders)
+        accepted = True
+    return form, invite, accepted
+
+
+@login_required
+def parent_link(request):
+    if (
+        request.user.role != User.Role.PARENT
+        or not hasattr(request.user, "parent_profile")
+    ):
+        raise PermissionDenied
+
+    form, invite, accepted = _parent_invite_attempt(request)
+    if accepted:
+        messages.success(request, "Ребёнок добавлен в ваш аккаунт.")
+        return redirect("parent_dashboard")
+    return render(request, "registration/parent_link.html", {
+        "form": form,
+        "parent_invite": invite,
+    })
 
 
 def signup(request):

@@ -170,12 +170,22 @@ class OpenSignupForm(forms.Form):
 
 
 class ParentInviteAcceptanceForm(forms.Form):
+    code = forms.CharField(label="Код приглашения", max_length=64)
     parent_child_consent = forms.BooleanField(
         label=(
             "Как законный представитель даю согласие на обработку "
             "персональных данных ребёнка"
         )
     )
+
+    def __init__(self, *args, code: str | None = None, **kwargs):
+        super().__init__(*args, **kwargs)
+        if code is not None:
+            self.fields["code"].initial = code
+            self.fields["code"].disabled = True
+
+    def clean_code(self):
+        return self.cleaned_data["code"].strip()
 
 
 class AccountSettingsForm(forms.Form):

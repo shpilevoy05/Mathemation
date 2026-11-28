@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Подключить ребёнка — Матемация{% endblock %}
+{% block content %}
+<div class="auth-shell">
+  <section class="auth-card">
+    <h1>Подключить ребёнка</h1>
+    <p>Попросите ребёнка: Настройки → Родители → «Пригласить родителя», и введите код.</p>
+    <form method="post" class="stack-form" novalidate>
+      {% csrf_token %}
+      {% if form.non_field_errors %}<p class="form-error">{{ form.non_field_errors|join:" " }}</p>{% endif %}
+      <label for="{{ form.code.id_for_label }}">{{ form.code.label }}</label>
+      {{ form.code }}
+      {% if form.code.errors %}<p class="form-error">{{ form.code.errors|join:" " }}</p>{% endif %}
+      <div class="consent-list">
+        <label for="{{ form.parent_child_consent.id_for_label }}">{{ form.parent_child_consent }}<span>{{ form.parent_child_consent.label }}</span></label>
+      </div>
+      {% if form.parent_child_consent.errors %}<p class="form-error">{{ form.parent_child_consent.errors|join:" " }}</p>{% endif %}
+      <button class="button button-primary" type="submit">Подключить ребёнка</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

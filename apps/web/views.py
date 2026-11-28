@@ -181,10 +181,14 @@ def mock_result(request, result_id):
 
 @login_required
 def parent_dashboard(request):
+    from apps.accounts.forms import ParentInviteAcceptanceForm
+
     parent = getattr(request.user, "parent_profile", None)
     context = {"parent": parent}
     if parent is not None:
         context.update(services.parent_context(parent))
+        if context.get("child") is None:
+            context["parent_link_form"] = ParentInviteAcceptanceForm()
     return render(request, "parent_dashboard.html", context)
 
 
