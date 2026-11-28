@@ -3,8 +3,10 @@
 from .loader import (
     BLOCK_TITLE,
     DraftLessonSpec,
+    NotReadyLesson,
     Part1LessonLoadReport,
     SPECS_BY_TASK,
+    lesson_readiness,
     load_part1_lessons,
     video_upload_checklist,
 )
@@ -12,8 +14,10 @@ from .loader import (
 __all__ = (
     "BLOCK_TITLE",
     "DraftLessonSpec",
+    "NotReadyLesson",
     "Part1LessonLoadReport",
     "SPECS_BY_TASK",
+    "lesson_readiness",
     "load_part1_lessons",
     "video_upload_checklist",
 )

@@ -31,6 +31,14 @@ class Command(BaseCommand):
             action="store_true",
             help="Вывести пути видео для загрузки и ничего не менять.",
         )
+        parser.add_argument(
+            "--publish-ready",
+            action="store_true",
+            help=(
+                "Опубликовать черновики, у которых есть готовое видео и "
+                "доступные ученику задачи."
+            ),
+        )
 
     @transaction.atomic
     def handle(self, *args, **options):
@@ -48,7 +56,9 @@ class Command(BaseCommand):
                         self.stdout.write("  - видео не указано")
                 return
 
-            report = load_part1_lessons(task_numbers)
+            report = load_part1_lessons(
+                task_numbers, publish_ready=options["publish_ready"]
+            )
         except ValidationError as error:
             raise CommandError(
                 "Уроки части 1 не загружены. " + "; ".join(error.messages)

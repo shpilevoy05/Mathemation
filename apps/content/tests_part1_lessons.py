@@ -10,7 +10,7 @@ from apps.knowledge.markup.ege2027 import SKILLS
 from apps.knowledge.markup_loader import load_markup
 from apps.knowledge.models import KnowledgeNode
 
-from .models import Lesson, TheoryBlock
+from .models import Assignment, AssignmentSkillTag, Lesson, TheoryBlock
 from .part1_lessons import loader
 from .part1_lessons.loader import BLOCK_TITLE, SPECS_BY_TASK
 
@@ -26,6 +26,19 @@ class Part1LessonLoaderTests(TestCase):
                 loader.load_part1_lessons()
         self.assertFalse(Lesson.objects.exists())
         self.assertFalse(TheoryBlock.objects.exists())
+
+    def _add_visible_assignment(self, spec):
+        assignment = Assignment.objects.create(
+            title=f"Задача для {spec.node_code}",
+            statement="Условие",
+            correct_answer="1",
+            exam_part=Assignment.Part.PART1,
+        )
+        AssignmentSkillTag.objects.create(
+            assignment=assignment,
+            node=KnowledgeNode.objects.get(code=spec.node_code),
+        )
+        return assignment
 
     def test_validation_errors_happen_before_the_first_write(self):
         base = SPECS_BY_TASK[4][0]
@@ -175,6 +188,98 @@ class Part1LessonLoaderTests(TestCase):
         self.assertIn("Сухой прогон: изменения не сохранены", output.getvalue())
         self.assertFalse(Lesson.objects.exists())
         self.assertFalse(TheoryBlock.objects.exists())
+
+    def test_publish_ready_publishes_lesson_with_video_and_visible_task(self):
+        ready_spec, not_ready_spec = SPECS_BY_TASK[4]
+        self._add_visible_assignment(ready_spec)
+
+        report = loader.load_part1_lessons([4], publish_ready=True)
+
+        lesson = Lesson.objects.get(
+            node__code=ready_spec.node_code, title=ready_spec.title
+        )
+        self.assertEqual(lesson.status, Lesson.Status.PUBLISHED)
+        self.assertEqual(report.by_task[4].published, 1)
+        self.assertEqual(report.published, 1)
+        self.assertEqual(
+            [(item.node_code, item.reasons) for item in report.not_ready],
+            [(not_ready_spec.node_code, ("нет задач в банке",))],
+        )
+
+    def test_publish_ready_keeps_lesson_without_video_draft_with_reason(self):
+        spec = SPECS_BY_TASK[1][0]
+        self._add_visible_assignment(spec)
+
+        report = loader.load_part1_lessons([1], publish_ready=True)
+
+        lesson = Lesson.objects.get(node__code=spec.node_code, title=spec.title)
+        issue = next(item for item in report.not_ready if item.node_code == spec.node_code)
+        self.assertEqual(lesson.status, Lesson.Status.DRAFT)
+        self.assertEqual(issue.reasons, ("нет готового видео",))
+
+    def test_publish_ready_keeps_lesson_without_tasks_draft_with_reason(self):
+        spec = SPECS_BY_TASK[4][0]
+
+        report = loader.load_part1_lessons([4], publish_ready=True)
+
+        lesson = Lesson.objects.get(node__code=spec.node_code, title=spec.title)
+        issue = next(item for item in report.not_ready if item.node_code == spec.node_code)
+        self.assertEqual(lesson.status, Lesson.Status.DRAFT)
+        self.assertEqual(issue.reasons, ("нет задач в банке",))
+
+    def test_publish_ready_does_not_touch_published_or_archived_lessons(self):
+        specs = SPECS_BY_TASK[4]
+        loader.load_part1_lessons([4])
+        lessons = [
+            Lesson.objects.get(node__code=spec.node_code, title=spec.title)
+            for spec in specs
+        ]
+        lessons[0].status = Lesson.Status.PUBLISHED
+        lessons[0].save(update_fields=["status"])
+        lessons[1].status = Lesson.Status.ARCHIVED
+        lessons[1].save(update_fields=["status"])
+        for spec in specs:
+            self._add_visible_assignment(spec)
+
+        report = loader.load_part1_lessons([4], publish_ready=True)
+
+        for lesson, status in zip(
+            lessons, (Lesson.Status.PUBLISHED, Lesson.Status.ARCHIVED)
+        ):
+            lesson.refresh_from_db()
+            self.assertEqual(lesson.status, status)
+        self.assertEqual(report.published, 0)
+        self.assertEqual(report.not_ready, [])
+
+    def test_publish_ready_dry_run_reports_and_rolls_back_publication(self):
+        for spec in SPECS_BY_TASK[4]:
+            self._add_visible_assignment(spec)
+        output = StringIO()
+
+        call_command(
+            "load_part1_lessons",
+            "--task",
+            "4",
+            "--publish-ready",
+            "--dry-run",
+            stdout=output,
+        )
+
+        self.assertIn("опубликовано готовых 2", output.getvalue())
+        self.assertIn("Сухой прогон: изменения не сохранены", output.getvalue())
+        self.assertFalse(Lesson.objects.exists())
+
+    def test_publish_ready_rerun_is_idempotent(self):
+        for spec in SPECS_BY_TASK[4]:
+            self._add_visible_assignment(spec)
+
+        first = loader.load_part1_lessons([4], publish_ready=True)
+        second = loader.load_part1_lessons([4], publish_ready=True)
+
+        self.assertEqual(first.published, 2)
+        self.assertEqual(second.published, 0)
+        self.assertEqual(second.skipped_published, 2)
+        self.assertFalse(Lesson.objects.exclude(status=Lesson.Status.PUBLISHED).exists())
 
     def test_video_checklist_writes_nothing_and_lists_files(self):
         output = StringIO()

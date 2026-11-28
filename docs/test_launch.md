@@ -614,6 +614,10 @@ python manage.py shell -c "from apps.accounts.models import StudentProfile, User
 .venv\Scripts\python.exe manage.py load_task12_materials                 # задачи и уроки №12
 ```
 
+`--publish-ready` публикует только черновики с указанным готовым видеофайлом и
+хотя бы одной доступной ученику задачей на том же узле (сочетается с `--task N`
+и `--dry-run`).
+
 Ошибки, найденные в слайдах методиста, записаны у черновиков в заметках для
 методиста и собраны в PDF «Материалы первой части: что доделать».
 

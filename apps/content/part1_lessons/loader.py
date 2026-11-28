@@ -13,7 +13,9 @@ from apps.knowledge.markup.ege2027 import SKILLS
 from apps.knowledge.models import KnowledgeNode
 
 from ..models import Lesson, TheoryBlock
+from ..services import publish_lesson
 from ..task12_lessons import LESSON_SPECS as TASK12_LESSON_SPECS
+from ..visibility import visible_assignments
 from .loader_types import DraftLessonSpec
 from .task01 import SPECS as TASK01_SPECS
 from .task04 import SPECS as TASK04_SPECS
@@ -90,11 +92,21 @@ class LessonTaskReport:
     skipped_published: int = 0
     removed_obsolete_drafts: int = 0
     preserved_obsolete_lessons: int = 0
+    published: int = 0
+
+
+@dataclass(frozen=True)
+class NotReadyLesson:
+    task_number: int
+    node_code: str
+    title: str
+    reasons: tuple[str, ...]
 
 
 @dataclass
 class Part1LessonLoadReport:
     by_task: dict[int, LessonTaskReport] = field(default_factory=dict)
+    not_ready: list[NotReadyLesson] = field(default_factory=list)
 
     @property
     def created(self) -> int:
@@ -120,6 +132,10 @@ class Part1LessonLoadReport:
     def preserved_obsolete_lessons(self) -> int:
         return sum(item.preserved_obsolete_lessons for item in self.by_task.values())
 
+    @property
+    def published(self) -> int:
+        return sum(item.published for item in self.by_task.values())
+
     def lines(self) -> list[str]:
         lines = [
             (
@@ -128,6 +144,7 @@ class Part1LessonLoadReport:
                 f"{self.skipped_published}, удалено устаревших черновиков "
                 f"{self.removed_obsolete_drafts}, сохранено доработанных или "
                 f"нечерновых устаревших уроков {self.preserved_obsolete_lessons}."
+                f" Опубликовано готовых уроков {self.published}."
             )
         ]
         lines.extend(
@@ -135,9 +152,17 @@ class Part1LessonLoadReport:
             f"без изменений {counts.unchanged}, уже у методиста "
             f"{counts.skipped_published}, удалено устаревших черновиков "
             f"{counts.removed_obsolete_drafts}, сохранено устаревших уроков "
-            f"{counts.preserved_obsolete_lessons}."
+            f"{counts.preserved_obsolete_lessons}, опубликовано готовых "
+            f"{counts.published}."
             for number, counts in sorted(self.by_task.items())
         )
+        if self.not_ready:
+            lines.append("Не готовы к публикации:")
+            lines.extend(
+                f"- №{item.task_number} · {item.node_code} · {item.title}: "
+                + ", ".join(item.reasons)
+                for item in self.not_ready
+            )
         return lines
 
 
@@ -256,6 +281,19 @@ def video_upload_checklist(
     return tuple((spec.title, spec.video_files) for spec in specs)
 
 
+def lesson_readiness(spec: DraftLessonSpec) -> tuple[bool, list[str]]:
+    """Return whether the draft has a finished video and student-visible tasks."""
+    reasons: list[str] = []
+    if not spec.video_files:
+        reasons.append("нет готового видео")
+    has_tasks = visible_assignments().filter(
+        skill_tags__node__code=spec.node_code
+    ).exists()
+    if not has_tasks:
+        reasons.append("нет задач в банке")
+    return not reasons, reasons
+
+
 def _validate_specs(
     specs: tuple[DraftLessonSpec, ...],
 ) -> dict[str, KnowledgeNode]:
@@ -309,6 +347,8 @@ def _validate_specs(
 @transaction.atomic
 def load_part1_lessons(
     task_numbers: Iterable[int] | None = None,
+    *,
+    publish_ready: bool = False,
 ) -> Part1LessonLoadReport:
     """Create or refresh loader-owned blocks without publishing lessons."""
     selected, specs = _selected_specs(task_numbers)
@@ -363,6 +403,27 @@ def load_part1_lessons(
         else:
             counts.unchanged += 1
 
+    if publish_ready:
+        for spec in specs:
+            lesson = Lesson.objects.get(
+                node=nodes[spec.node_code], title=spec.title
+            )
+            if lesson.status != Lesson.Status.DRAFT:
+                continue
+            ready, reasons = lesson_readiness(spec)
+            if not ready:
+                report.not_ready.append(
+                    NotReadyLesson(
+                        task_number=spec.task_number,
+                        node_code=spec.node_code,
+                        title=spec.title,
+                        reasons=tuple(reasons),
+                    )
+                )
+                continue
+            publish_lesson(lesson)
+            report.by_task[spec.task_number].published += 1
+
     return report
 
 
@@ -370,8 +431,10 @@ __all__ = (
     "BLOCK_TITLE",
     "DraftLessonSpec",
     "LessonTaskReport",
+    "NotReadyLesson",
     "Part1LessonLoadReport",
     "SPECS_BY_TASK",
+    "lesson_readiness",
     "load_part1_lessons",
     "video_upload_checklist",
 )
