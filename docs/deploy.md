@@ -361,6 +361,23 @@ docker compose -f infra/production/docker-compose.yml run --rm release   python 
 которых указан готовый видеофайл и на чьём узле есть доступная ученику задача;
 `bootstrap_reference` по-прежнему создаёт только черновики.
 
+Готовые ролики загружаются в Kinescope один раз с рабочей станции, где доступны
+исходные файлы:
+
+```powershell
+python manage.py upload_lesson_videos --source-root "<папка курса>" --dry-run
+python manage.py upload_lesson_videos --source-root "<папка курса>"
+```
+
+Команда сразу после каждого успешного файла сохраняет ID в версионируемый
+`apps/content/part1_lessons/kinescope_videos.json`; этот манифест нужно включить
+в образ приложения. На сервере повторная загрузка файлов не нужна:
+`load_part1_lessons` берёт ID из манифеста и заполняет `video_url`, в том числе
+на свежей базе после `bootstrap_reference` и перед `--publish-ready`.
+`KINESCOPE_API_TOKEN` и `KINESCOPE_PARENT_ID` нужны только рабочей станции для
+загрузки. `KINESCOPE_SIGNING_KEY` и `KINESCOPE_KEY_ID` относятся отдельно к
+приватному подписанному воспроизведению и не заменяют upload-настройки.
+
 Узлы, исчезнувшие из новой версии книги, не удаляются сами: они попадают в
 отчёт. Удалять их (`--prune`) стоит отдельным решением и только после того,
 как понятно, куда девать историю учеников по ним.

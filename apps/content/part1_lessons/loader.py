@@ -16,6 +16,7 @@ from ..models import Lesson, TheoryBlock
 from ..services import publish_lesson
 from ..task12_lessons import LESSON_SPECS as TASK12_LESSON_SPECS
 from ..visibility import visible_assignments
+from .kinescope_manifest import read_manifest
 from .loader_types import DraftLessonSpec
 from .task01 import SPECS as TASK01_SPECS
 from .task04 import SPECS as TASK04_SPECS
@@ -93,6 +94,7 @@ class LessonTaskReport:
     removed_obsolete_drafts: int = 0
     preserved_obsolete_lessons: int = 0
     published: int = 0
+    videos_assigned: int = 0
 
 
 @dataclass(frozen=True)
@@ -136,6 +138,10 @@ class Part1LessonLoadReport:
     def published(self) -> int:
         return sum(item.published for item in self.by_task.values())
 
+    @property
+    def videos_assigned(self) -> int:
+        return sum(item.videos_assigned for item in self.by_task.values())
+
     def lines(self) -> list[str]:
         lines = [
             (
@@ -144,7 +150,8 @@ class Part1LessonLoadReport:
                 f"{self.skipped_published}, удалено устаревших черновиков "
                 f"{self.removed_obsolete_drafts}, сохранено доработанных или "
                 f"нечерновых устаревших уроков {self.preserved_obsolete_lessons}."
-                f" Опубликовано готовых уроков {self.published}."
+                f" Опубликовано готовых уроков {self.published}, видео "
+                f"проставлено {self.videos_assigned}."
             )
         ]
         lines.extend(
@@ -153,7 +160,7 @@ class Part1LessonLoadReport:
             f"{counts.skipped_published}, удалено устаревших черновиков "
             f"{counts.removed_obsolete_drafts}, сохранено устаревших уроков "
             f"{counts.preserved_obsolete_lessons}, опубликовано готовых "
-            f"{counts.published}."
+            f"{counts.published}, видео проставлено {counts.videos_assigned}."
             for number, counts in sorted(self.by_task.items())
         )
         if self.not_ready:
@@ -344,6 +351,32 @@ def _validate_specs(
     return nodes
 
 
+def _sync_primary_video(
+    lesson: Lesson,
+    spec: DraftLessonSpec,
+    manifest: dict[str, str],
+) -> bool:
+    """Apply the versioned primary-video id without replacing editorial links."""
+    if not spec.video_files:
+        return False
+    video_id = manifest.get(spec.video_files[0], "").strip()
+    if not video_id:
+        return False
+    can_update = lesson.status == Lesson.Status.DRAFT or not lesson.video_url.strip()
+    if not can_update:
+        return False
+    if (
+        lesson.video_provider == Lesson.VideoProvider.KINESCOPE
+        and lesson.video_url == video_id
+    ):
+        return False
+    lesson.video_provider = Lesson.VideoProvider.KINESCOPE
+    lesson.video_url = video_id
+    lesson.full_clean()
+    lesson.save(update_fields=["video_provider", "video_url"])
+    return True
+
+
 @transaction.atomic
 def load_part1_lessons(
     task_numbers: Iterable[int] | None = None,
@@ -353,6 +386,7 @@ def load_part1_lessons(
     """Create or refresh loader-owned blocks without publishing lessons."""
     selected, specs = _selected_specs(task_numbers)
     nodes = _validate_specs(specs)
+    manifest = read_manifest()
     report = Part1LessonLoadReport(
         by_task={number: LessonTaskReport() for number in selected}
     )
@@ -363,10 +397,6 @@ def load_part1_lessons(
         lesson = Lesson.objects.filter(
             node=nodes[spec.node_code], title=spec.title
         ).first()
-        if lesson is not None and lesson.status != Lesson.Status.DRAFT:
-            counts.skipped_published += 1
-            continue
-
         created = lesson is None
         if created:
             lesson = Lesson.objects.create(
@@ -375,6 +405,13 @@ def load_part1_lessons(
                 order=spec.task_number,
                 status=Lesson.Status.DRAFT,
             )
+
+        if _sync_primary_video(lesson, spec, manifest):
+            counts.videos_assigned += 1
+
+        if lesson.status != Lesson.Status.DRAFT:
+            counts.skipped_published += 1
+            continue
 
         body = spec.body.strip()
         blocks = list(

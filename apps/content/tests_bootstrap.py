@@ -1,4 +1,5 @@
 from io import StringIO
+from unittest.mock import patch
 
 from django.core.management import call_command
 from django.test import TestCase
@@ -106,3 +107,23 @@ class BootstrapReferenceCommandTests(TestCase):
             38,
         )
         self.assertFalse(MockExam.objects.exists())
+
+    def test_manifest_video_survives_fresh_bootstrap_and_publish_ready(self):
+        spec = SPECS_BY_TASK[4][0]
+        manifest = {spec.video_files[0]: "fresh-video-id"}
+
+        with patch(
+            "apps.content.part1_lessons.loader.read_manifest",
+            return_value=manifest,
+        ):
+            call_command("bootstrap_reference", stdout=StringIO())
+            call_command(
+                "load_part1_lessons",
+                "--publish-ready",
+                stdout=StringIO(),
+            )
+
+        lesson = Lesson.objects.get(node__code=spec.node_code, title=spec.title)
+        self.assertEqual(lesson.status, Lesson.Status.PUBLISHED)
+        self.assertEqual(lesson.video_provider, Lesson.VideoProvider.KINESCOPE)
+        self.assertEqual(lesson.video_url, "fresh-video-id")

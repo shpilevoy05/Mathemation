@@ -93,5 +93,7 @@ class TestOutboundSettingsTests(SimpleTestCase):
         )
         self.assertEqual(settings.BILLING_PROVIDER, "apps.billing.providers.MockPaymentProvider")
         self.assertEqual(settings.BILLING_WEBHOOK_SECRET, "")
+        self.assertEqual(settings.KINESCOPE_API_TOKEN, "")
+        self.assertEqual(settings.KINESCOPE_PARENT_ID, "")
         self.assertEqual(settings.KINESCOPE_SIGNING_KEY, "")
         self.assertEqual(settings.KINESCOPE_KEY_ID, "")

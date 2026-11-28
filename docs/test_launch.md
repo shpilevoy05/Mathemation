@@ -621,6 +621,16 @@ python manage.py shell -c "from apps.accounts.models import StudentProfile, User
 хотя бы одной доступной ученику задачей на том же узле (сочетается с `--task N`
 и `--dry-run`).
 
+Готовые видео один раз загружаются с рабочей станции: задайте отдельные upload-
+настройки `KINESCOPE_API_TOKEN` и `KINESCOPE_PARENT_ID`, проверьте список через
+`upload_lesson_videos --source-root "<папка курса>" --dry-run`, затем повторите
+команду без `--dry-run` и включите обновлённый
+`apps/content/part1_lessons/kinescope_videos.json` в поставку. На сервере после
+`bootstrap_reference` команда `load_part1_lessons --publish-ready` проставит ID
+из манифеста и опубликует готовые уроки. `KINESCOPE_SIGNING_KEY` и
+`KINESCOPE_KEY_ID` остаются отдельными настройками приватного подписанного
+воспроизведения.
+
 Ошибки, найденные в слайдах методиста, записаны у черновиков в заметках для
 методиста и собраны в PDF «Материалы первой части: что доделать».
 

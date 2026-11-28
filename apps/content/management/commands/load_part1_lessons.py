@@ -8,6 +8,7 @@ from apps.content.part1_lessons import (
     load_part1_lessons,
     video_upload_checklist,
 )
+from apps.content.part1_lessons.kinescope_manifest import read_manifest
 
 
 class Command(BaseCommand):
@@ -46,12 +47,14 @@ class Command(BaseCommand):
         try:
             if options["video_checklist"]:
                 checklist = video_upload_checklist(task_numbers)
+                manifest = read_manifest()
                 self.stdout.write("Видео для загрузки:")
                 for title, files in checklist:
                     self.stdout.write(f"- {title}")
                     if files:
                         for path in files:
-                            self.stdout.write(f"  - {path}")
+                            mark = "есть ID" if manifest.get(path) else "нет ID"
+                            self.stdout.write(f"  - [{mark}] {path}")
                     else:
                         self.stdout.write("  - видео не указано")
                 return

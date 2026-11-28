@@ -516,6 +516,10 @@ VIDEO_ALLOWED_HOSTS = [
 # ссылка должна протухать раньше, чем ею успеют воспользоваться.
 VIDEO_LINK_TTL_SECONDS = int(os.environ.get("VIDEO_LINK_TTL_SECONDS") or 600)
 
+# Загрузка готовых роликов с рабочей станции. Эти реквизиты не участвуют в
+# воспроизведении и в test mode всегда очищаются.
+KINESCOPE_API_TOKEN = os.environ.get("KINESCOPE_API_TOKEN", "")
+KINESCOPE_PARENT_ID = os.environ.get("KINESCOPE_PARENT_ID", "")
 # Приватные ролики Kinescope. Без ключа подписи ссылки остаются публичными —
 # это видно в ответе API полем `is_private`.
 KINESCOPE_SIGNING_KEY = os.environ.get("KINESCOPE_SIGNING_KEY", "")
@@ -553,6 +557,8 @@ if _TESTING:
     BILLING_PROVIDER = "apps.billing.providers.MockPaymentProvider"
     BILLING_WEBHOOK_SECRET = ""
     BILLING_ENFORCED = False
+    KINESCOPE_API_TOKEN = ""
+    KINESCOPE_PARENT_ID = ""
     KINESCOPE_SIGNING_KEY = ""
     KINESCOPE_KEY_ID = ""
     KINESCOPE_TOKEN_CLAIMS = {}

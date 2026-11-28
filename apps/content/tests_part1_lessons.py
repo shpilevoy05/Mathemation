@@ -1,5 +1,7 @@
 from dataclasses import replace
 from io import StringIO
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from django.core.exceptions import ValidationError
@@ -12,7 +14,25 @@ from apps.knowledge.models import KnowledgeNode
 
 from .models import Assignment, AssignmentSkillTag, Lesson, TheoryBlock
 from .part1_lessons import loader
+from .part1_lessons.kinescope_manifest import read_manifest, write_manifest
 from .part1_lessons.loader import BLOCK_TITLE, SPECS_BY_TASK
+
+
+class KinescopeManifestTests(TestCase):
+    def test_manifest_round_trip_is_sorted_utf8_and_atomic(self):
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "kinescope_videos.json"
+
+            write_manifest({"я/видео.mp4": "id-2", "a/video.mp4": "id-1"}, path)
+
+            self.assertEqual(
+                read_manifest(path),
+                {"a/video.mp4": "id-1", "я/видео.mp4": "id-2"},
+            )
+            text = path.read_text(encoding="utf-8")
+            self.assertLess(text.index('"a/video.mp4"'), text.index('"я/видео.mp4"'))
+            self.assertIn("я/видео.mp4", text)
+            self.assertEqual(list(path.parent.glob("*.tmp")), [])
 
 
 class Part1LessonLoaderTests(TestCase):
@@ -178,6 +198,96 @@ class Part1LessonLoaderTests(TestCase):
         self.assertEqual(block.body, "Редакция методиста")
         self.assertEqual(report.by_task[4].skipped_published, 1)
 
+    def test_draft_primary_video_is_kept_in_sync_with_manifest(self):
+        spec = next(
+            spec
+            for spec in SPECS_BY_TASK[10]
+            if spec.video_files
+            and spec.video_files[0] == "Задание 10/итог/арифмет.mp4"
+        )
+        with patch.object(
+            loader, "read_manifest", return_value={spec.video_files[0]: "video-10"}
+        ):
+            first = loader.load_part1_lessons([10])
+
+        lesson = Lesson.objects.get(node__code=spec.node_code, title=spec.title)
+        self.assertEqual(lesson.video_provider, Lesson.VideoProvider.KINESCOPE)
+        self.assertEqual(lesson.video_url, "video-10")
+        self.assertEqual(first.videos_assigned, 1)
+
+        lesson.video_provider = Lesson.VideoProvider.OTHER
+        lesson.video_url = "https://example.com/editorial-video"
+        lesson.save(update_fields=["video_provider", "video_url"])
+        with patch.object(
+            loader, "read_manifest", return_value={spec.video_files[0]: "video-new"}
+        ):
+            second = loader.load_part1_lessons([10])
+
+        lesson.refresh_from_db()
+        self.assertEqual(lesson.video_provider, Lesson.VideoProvider.KINESCOPE)
+        self.assertEqual(lesson.video_url, "video-new")
+        self.assertEqual(second.videos_assigned, 1)
+        self.assertIn("видео проставлено 1", second.lines()[0])
+
+    def test_published_and_archived_empty_videos_get_manifest_ids(self):
+        specs = [
+            spec
+            for spec in SPECS_BY_TASK[10]
+            if spec.video_files
+            and spec.video_files[0]
+            in {
+                "Задание 10/итог/арифмет.mp4",
+                "Задание 10/итог/смеси и сплавы.mp4",
+            }
+        ]
+        with patch.object(loader, "read_manifest", return_value={}):
+            loader.load_part1_lessons([10])
+        lessons = [
+            Lesson.objects.get(node__code=spec.node_code, title=spec.title)
+            for spec in specs
+        ]
+        for lesson, status in zip(
+            lessons, (Lesson.Status.PUBLISHED, Lesson.Status.ARCHIVED)
+        ):
+            lesson.status = status
+            lesson.video_provider = Lesson.VideoProvider.OTHER
+            lesson.save(update_fields=["status", "video_provider"])
+        manifest = {spec.video_files[0]: f"video-{index}" for index, spec in enumerate(specs)}
+
+        with patch.object(loader, "read_manifest", return_value=manifest):
+            report = loader.load_part1_lessons([10])
+
+        for index, lesson in enumerate(lessons):
+            lesson.refresh_from_db()
+            self.assertEqual(lesson.video_provider, Lesson.VideoProvider.KINESCOPE)
+            self.assertEqual(lesson.video_url, f"video-{index}")
+        self.assertEqual(report.videos_assigned, 2)
+
+    def test_published_existing_video_is_not_overwritten_by_manifest(self):
+        spec = next(
+            spec
+            for spec in SPECS_BY_TASK[10]
+            if spec.video_files
+            and spec.video_files[0] == "Задание 10/итог/арифмет.mp4"
+        )
+        with patch.object(loader, "read_manifest", return_value={}):
+            loader.load_part1_lessons([10])
+        lesson = Lesson.objects.get(node__code=spec.node_code, title=spec.title)
+        lesson.status = Lesson.Status.PUBLISHED
+        lesson.video_provider = Lesson.VideoProvider.RUTUBE
+        lesson.video_url = "https://rutube.ru/video/editorial/"
+        lesson.save(update_fields=["status", "video_provider", "video_url"])
+
+        with patch.object(
+            loader, "read_manifest", return_value={spec.video_files[0]: "video-new"}
+        ):
+            report = loader.load_part1_lessons([10])
+
+        lesson.refresh_from_db()
+        self.assertEqual(lesson.video_provider, Lesson.VideoProvider.RUTUBE)
+        self.assertEqual(lesson.video_url, "https://rutube.ru/video/editorial/")
+        self.assertEqual(report.videos_assigned, 0)
+
     def test_command_dry_run_writes_nothing(self):
         output = StringIO()
 
@@ -294,9 +404,29 @@ class Part1LessonLoaderTests(TestCase):
 
         text = output.getvalue()
         self.assertIn("ЕГЭ №5 · Независимые события", text)
-        self.assertIn("task5/вероятности сложных событий - Теория.mp4", text)
+        self.assertIn(
+            "[нет ID] task5/вероятности сложных событий - Теория.mp4", text
+        )
         self.assertFalse(Lesson.objects.exists())
         self.assertFalse(TheoryBlock.objects.exists())
+
+    def test_video_checklist_marks_file_with_kinescope_id(self):
+        path = SPECS_BY_TASK[5][0].video_files[0]
+        output = StringIO()
+
+        with patch(
+            "apps.content.management.commands.load_part1_lessons.read_manifest",
+            return_value={path: "video-5"},
+        ):
+            call_command(
+                "load_part1_lessons",
+                "--task",
+                "5",
+                "--video-checklist",
+                stdout=output,
+            )
+
+        self.assertIn(f"[есть ID] {path}", output.getvalue())
 
     def test_all_specs_match_loaded_approved_graph_and_have_source_data(self):
         self.assertEqual(set(SPECS_BY_TASK), {1, 4, 5, 6, 7, 9, 10})
