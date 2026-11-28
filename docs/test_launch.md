@@ -612,6 +612,7 @@ python manage.py shell -c "from apps.accounts.models import StudentProfile, User
 ```powershell
 .venv\Scripts\python.exe manage.py load_part1_lessons --dry-run          # что изменится
 .venv\Scripts\python.exe manage.py load_part1_lessons                    # все черновики
+.venv\Scripts\python.exe manage.py load_part1_lessons --publish-all      # первый запуск: опубликовать все проверенные уроки
 .venv\Scripts\python.exe manage.py load_part1_lessons --task 10          # только №10
 .venv\Scripts\python.exe manage.py load_part1_lessons --video-checklist  # урок → файл ролика для загрузки
 .venv\Scripts\python.exe manage.py load_task12_materials                 # задачи и уроки №12

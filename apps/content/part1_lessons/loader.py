@@ -109,10 +109,19 @@ class NotReadyLesson:
     reasons: tuple[str, ...]
 
 
+@dataclass(frozen=True)
+class PublishedWithGapsLesson:
+    task_number: int
+    node_code: str
+    title: str
+    reasons: tuple[str, ...]
+
+
 @dataclass
 class Part1LessonLoadReport:
     by_task: dict[int, LessonTaskReport] = field(default_factory=dict)
     not_ready: list[NotReadyLesson] = field(default_factory=list)
+    published_with_gaps: list[PublishedWithGapsLesson] = field(default_factory=list)
 
     @property
     def created(self) -> int:
@@ -154,7 +163,7 @@ class Part1LessonLoadReport:
                 f"{self.skipped_published}, удалено устаревших черновиков "
                 f"{self.removed_obsolete_drafts}, сохранено доработанных или "
                 f"нечерновых устаревших уроков {self.preserved_obsolete_lessons}."
-                f" Опубликовано готовых уроков {self.published}, видео "
+                f" Опубликовано уроков {self.published}, видео "
                 f"проставлено {self.videos_assigned}."
             )
         ]
@@ -163,7 +172,7 @@ class Part1LessonLoadReport:
             f"без изменений {counts.unchanged}, уже у методиста "
             f"{counts.skipped_published}, удалено устаревших черновиков "
             f"{counts.removed_obsolete_drafts}, сохранено устаревших уроков "
-            f"{counts.preserved_obsolete_lessons}, опубликовано готовых "
+            f"{counts.preserved_obsolete_lessons}, опубликовано уроков "
             f"{counts.published}, видео проставлено {counts.videos_assigned}."
             for number, counts in sorted(self.by_task.items())
         )
@@ -173,6 +182,13 @@ class Part1LessonLoadReport:
                 f"- №{item.task_number} · {item.node_code} · {item.title}: "
                 + ", ".join(item.reasons)
                 for item in self.not_ready
+            )
+        if self.published_with_gaps:
+            lines.append("Опубликованы с недостающими материалами:")
+            lines.extend(
+                f"- №{item.task_number} · {item.node_code} · {item.title}: "
+                + ", ".join(item.reasons)
+                for item in self.published_with_gaps
             )
         return lines
 
@@ -386,8 +402,13 @@ def load_part1_lessons(
     task_numbers: Iterable[int] | None = None,
     *,
     publish_ready: bool = False,
+    publish_all: bool = False,
 ) -> Part1LessonLoadReport:
-    """Create or refresh loader-owned blocks without publishing lessons."""
+    """Create or refresh loader-owned blocks and optionally publish drafts."""
+    if publish_ready and publish_all:
+        raise ValidationError(
+            "Параметры --publish-ready и --publish-all взаимоисключающие."
+        )
     selected, specs = _selected_specs(task_numbers)
     nodes = _validate_specs(specs)
     manifest = read_manifest()
@@ -444,7 +465,7 @@ def load_part1_lessons(
         else:
             counts.unchanged += 1
 
-    if publish_ready:
+    if publish_ready or publish_all:
         for spec in specs:
             lesson = Lesson.objects.get(
                 node=nodes[spec.node_code], title=spec.title
@@ -452,7 +473,7 @@ def load_part1_lessons(
             if lesson.status != Lesson.Status.DRAFT:
                 continue
             ready, reasons = lesson_readiness(spec)
-            if not ready:
+            if publish_ready and not ready:
                 report.not_ready.append(
                     NotReadyLesson(
                         task_number=spec.task_number,
@@ -464,6 +485,23 @@ def load_part1_lessons(
                 continue
             publish_lesson(lesson)
             report.by_task[spec.task_number].published += 1
+            if publish_all and reasons:
+                report.published_with_gaps.append(
+                    PublishedWithGapsLesson(
+                        task_number=spec.task_number,
+                        node_code=spec.node_code,
+                        title=spec.title,
+                        reasons=tuple(
+                            {
+                                "нет готового видео": "опубликовано без видео",
+                                "нет задач в банке": (
+                                    "опубликовано без задач в банке"
+                                ),
+                            }[reason]
+                            for reason in reasons
+                        ),
+                    )
+                )
 
     return report
 
@@ -474,6 +512,7 @@ __all__ = (
     "LessonTaskReport",
     "NotReadyLesson",
     "Part1LessonLoadReport",
+    "PublishedWithGapsLesson",
     "SPECS_BY_TASK",
     "lesson_readiness",
     "load_part1_lessons",

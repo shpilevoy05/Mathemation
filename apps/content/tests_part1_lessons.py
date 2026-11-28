@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 from django.core.exceptions import ValidationError
 from django.core.management import call_command
+from django.core.management.base import CommandError
 from django.test import TestCase
 
 from apps.knowledge.markup.ege2027 import SKILLS
@@ -380,7 +381,7 @@ class Part1LessonLoaderTests(TestCase):
             stdout=output,
         )
 
-        self.assertIn("опубликовано готовых 2", output.getvalue())
+        self.assertIn("опубликовано уроков 2", output.getvalue())
         self.assertIn("Сухой прогон: изменения не сохранены", output.getvalue())
         self.assertFalse(Lesson.objects.exists())
 
@@ -390,6 +391,87 @@ class Part1LessonLoaderTests(TestCase):
 
         first = loader.load_part1_lessons([4], publish_ready=True)
         second = loader.load_part1_lessons([4], publish_ready=True)
+
+        self.assertEqual(first.published, 2)
+        self.assertEqual(second.published, 0)
+        self.assertEqual(second.skipped_published, 2)
+        self.assertFalse(Lesson.objects.exclude(status=Lesson.Status.PUBLISHED).exists())
+
+    def test_publish_all_publishes_draft_without_video_or_tasks(self):
+        spec = SPECS_BY_TASK[1][0]
+        registry = {1: (spec,)}
+
+        with patch.object(loader, "SPECS_BY_TASK", registry):
+            report = loader.load_part1_lessons([1], publish_all=True)
+
+        lesson = Lesson.objects.get(node__code=spec.node_code, title=spec.title)
+        self.assertEqual(lesson.status, Lesson.Status.PUBLISHED)
+        self.assertEqual(report.published, 1)
+        self.assertEqual(report.not_ready, [])
+        self.assertEqual(
+            report.published_with_gaps[0].reasons,
+            ("опубликовано без видео", "опубликовано без задач в банке"),
+        )
+        report_text = "\n".join(report.lines())
+        self.assertIn("опубликовано без видео", report_text)
+        self.assertIn("опубликовано без задач в банке", report_text)
+
+    def test_publish_all_does_not_touch_published_or_archived_lessons(self):
+        specs = SPECS_BY_TASK[4]
+        loader.load_part1_lessons([4])
+        lessons = [
+            Lesson.objects.get(node__code=spec.node_code, title=spec.title)
+            for spec in specs
+        ]
+        lessons[0].status = Lesson.Status.PUBLISHED
+        lessons[0].save(update_fields=["status"])
+        lessons[1].status = Lesson.Status.ARCHIVED
+        lessons[1].save(update_fields=["status"])
+
+        report = loader.load_part1_lessons([4], publish_all=True)
+
+        for lesson, status in zip(
+            lessons, (Lesson.Status.PUBLISHED, Lesson.Status.ARCHIVED)
+        ):
+            lesson.refresh_from_db()
+            self.assertEqual(lesson.status, status)
+        self.assertEqual(report.published, 0)
+        self.assertEqual(report.published_with_gaps, [])
+
+    def test_publish_all_dry_run_reports_and_rolls_back_publication(self):
+        output = StringIO()
+
+        call_command(
+            "load_part1_lessons",
+            "--task",
+            "4",
+            "--publish-all",
+            "--dry-run",
+            stdout=output,
+        )
+
+        text = output.getvalue()
+        self.assertIn("опубликовано уроков 2", text)
+        self.assertIn("опубликовано без задач в банке", text)
+        self.assertIn("Сухой прогон: изменения не сохранены", text)
+        self.assertFalse(Lesson.objects.exists())
+
+    def test_publish_flags_are_mutually_exclusive(self):
+        with self.assertRaisesMessage(CommandError, "взаимоисключающие"):
+            call_command(
+                "load_part1_lessons",
+                "--task",
+                "4",
+                "--publish-ready",
+                "--publish-all",
+                stdout=StringIO(),
+            )
+
+        self.assertFalse(Lesson.objects.exists())
+
+    def test_publish_all_rerun_is_idempotent(self):
+        first = loader.load_part1_lessons([4], publish_all=True)
+        second = loader.load_part1_lessons([4], publish_all=True)
 
         self.assertEqual(first.published, 2)
         self.assertEqual(second.published, 0)
@@ -486,6 +568,7 @@ class Part1LessonLoaderTests(TestCase):
             "21": 32,
             "24": 28,
             "25": 35,
+            "26": 11,
         }
         final_videos = {
             "Задание 8/итог/геометрический смысл производной.mp4",
@@ -509,7 +592,7 @@ class Part1LessonLoaderTests(TestCase):
             "Задание 11/логи.mp4",
         }
         allowed_source_keys = {
-            1: {"15", "21"},
+            1: {"15", "21", "26"},
             8: {"24"},
             9: {"14"},
             10: {"08", "16", "17"},

@@ -40,10 +40,22 @@ class Command(BaseCommand):
                 "доступные ученику задачи."
             ),
         )
+        parser.add_argument(
+            "--publish-all",
+            action="store_true",
+            help=(
+                "Опубликовать все загруженные черновики, даже если для них "
+                "нет готового видео или доступных ученику задач."
+            ),
+        )
 
     @transaction.atomic
     def handle(self, *args, **options):
         task_numbers = options["task_numbers"]
+        if options["publish_ready"] and options["publish_all"]:
+            raise CommandError(
+                "Параметры --publish-ready и --publish-all взаимоисключающие."
+            )
         try:
             if options["video_checklist"]:
                 checklist = video_upload_checklist(task_numbers)
@@ -60,7 +72,9 @@ class Command(BaseCommand):
                 return
 
             report = load_part1_lessons(
-                task_numbers, publish_ready=options["publish_ready"]
+                task_numbers,
+                publish_ready=options["publish_ready"],
+                publish_all=options["publish_all"],
             )
         except ValidationError as error:
             raise CommandError(
@@ -73,4 +87,10 @@ class Command(BaseCommand):
             transaction.set_rollback(True)
             self.stdout.write("Сухой прогон: изменения не сохранены.")
         else:
-            self.stdout.write(self.style.SUCCESS("Черновики уроков части 1 загружены."))
+            if options["publish_all"]:
+                message = "Уроки части 1 загружены и опубликованы."
+            elif options["publish_ready"]:
+                message = "Уроки части 1 загружены; готовые уроки опубликованы."
+            else:
+                message = "Черновики уроков части 1 загружены."
+            self.stdout.write(self.style.SUCCESS(message))
