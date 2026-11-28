@@ -40,6 +40,11 @@ class Part1LessonLoaderTests(TestCase):
     def setUpTestData(cls):
         load_markup("ege2027")
 
+    def setUp(self):
+        manifest_patch = patch.object(loader, "read_manifest", return_value={})
+        manifest_patch.start()
+        self.addCleanup(manifest_patch.stop)
+
     def _assert_validation_before_write(self, registry):
         with patch.object(loader, "SPECS_BY_TASK", registry):
             with self.assertRaises(ValidationError):
@@ -394,13 +399,17 @@ class Part1LessonLoaderTests(TestCase):
     def test_video_checklist_writes_nothing_and_lists_files(self):
         output = StringIO()
 
-        call_command(
-            "load_part1_lessons",
-            "--task",
-            "5",
-            "--video-checklist",
-            stdout=output,
-        )
+        with patch(
+            "apps.content.management.commands.load_part1_lessons.read_manifest",
+            return_value={},
+        ):
+            call_command(
+                "load_part1_lessons",
+                "--task",
+                "5",
+                "--video-checklist",
+                stdout=output,
+            )
 
         text = output.getvalue()
         self.assertIn("ЕГЭ №5 · Независимые события", text)
@@ -429,7 +438,7 @@ class Part1LessonLoaderTests(TestCase):
         self.assertIn(f"[есть ID] {path}", output.getvalue())
 
     def test_all_specs_match_loaded_approved_graph_and_have_source_data(self):
-        self.assertEqual(set(SPECS_BY_TASK), {1, 4, 5, 6, 7, 9, 10})
+        self.assertEqual(set(SPECS_BY_TASK), {1, 4, 5, 6, 7, 8, 9, 10, 11})
         approved = {
             skill["code"]: set(skill["ege_task_numbers"]) for skill in SKILLS
         }
@@ -474,8 +483,14 @@ class Part1LessonLoaderTests(TestCase):
             "15": 112,
             "16": 43,
             "17": 64,
+            "21": 32,
+            "24": 28,
+            "25": 35,
         }
         final_videos = {
+            "Задание 8/итог/геометрический смысл производной.mp4",
+            "Задание 8/итог/первообразные.mp4",
+            "Задание 8/итог/производная.mp4",
             "Задание 9/Видео/итоговые/иррациональные итог 9.mp4",
             "Задание 9/Видео/итоговые/Квадратные прикладные задачи.mp4",
             "Задание 9/Видео/итоговые/логи итог 9.mp4",
@@ -489,14 +504,19 @@ class Part1LessonLoaderTests(TestCase):
             "Задание 10/итог/относительное движение.mp4",
             "Задание 10/итог/смеси и сплавы.mp4",
             "Задание 10/итог/совместная работа.mp4",
+            "Задание 11/квадратичная функция.mp4",
+            "Задание 11/линейная функция.mp4",
+            "Задание 11/логи.mp4",
         }
         allowed_source_keys = {
-            1: {"15"},
+            1: {"15", "21"},
+            8: {"24"},
             9: {"14"},
             10: {"08", "16", "17"},
+            11: {"25"},
         }
 
-        for task_number in (1, 9, 10):
+        for task_number in (1, 8, 9, 10, 11):
             self.assertTrue(SPECS_BY_TASK[task_number])
             for spec in SPECS_BY_TASK[task_number]:
                 with self.subTest(task=task_number, title=spec.title):

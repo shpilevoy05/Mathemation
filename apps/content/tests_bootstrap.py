@@ -20,6 +20,14 @@ from apps.practice.models import Attempt
 
 
 class BootstrapReferenceCommandTests(TestCase):
+    def setUp(self):
+        manifest_patch = patch(
+            "apps.content.part1_lessons.loader.read_manifest",
+            return_value={},
+        )
+        manifest_patch.start()
+        self.addCleanup(manifest_patch.stop)
+
     def test_dry_run_prints_plan_and_changes_nothing(self):
         output = StringIO()
         before = (

@@ -23,8 +23,10 @@ from .task04 import SPECS as TASK04_SPECS
 from .task05 import SPECS as TASK05_SPECS
 from .task06 import SPECS as TASK06_SPECS
 from .task07 import SPECS as TASK07_SPECS
+from .task08 import SPECS as TASK08_SPECS
 from .task09 import SPECS as TASK09_SPECS
 from .task10 import SPECS as TASK10_SPECS
+from .task11 import SPECS as TASK11_SPECS
 
 
 BLOCK_TITLE = "Конспект"
@@ -73,8 +75,10 @@ SPECS_BY_TASK: dict[int, tuple[DraftLessonSpec, ...]] = {
     5: TASK05_SPECS,
     6: TASK06_SPECS,
     7: TASK07_SPECS,
+    8: TASK08_SPECS,
     9: TASK09_SPECS,
     10: TASK10_SPECS,
+    11: TASK11_SPECS,
 }
 
 # ege2027.SKILLS is already transformed by approved_skill_numbers().  Using
