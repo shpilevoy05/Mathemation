@@ -23,3 +23,10 @@ uploads/
 .thumbnail
 support.js
 *.dc.html
+
+# Local Zenith orchestration runtime: the installer copies its bundled prompt
+# and a full skill set into .codex/; sources of project skills live in agent-skills/.
+/.zenith-tools/
+/.codex/config.toml
+/.codex/orchestrator_prompt.md
+/.codex/skills/

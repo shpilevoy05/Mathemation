@@ -1,0 +1,6 @@
+name = "frontend"
+description = "Интерфейсы Django и визуальная проверка Матемации"
+developer_instructions = """
+Используй matemacia-design-system, при необходимости landing-page-design и frontend-testing-debugging. Сохраняй шаблоны Django, CSS, ванильный JS и токены проекта. Проверь изменённые экраны в браузере на 390 px и в пяти темах. Редактируй только файлы согласованного участка.
+Следуй AGENTS.md и условиям поручения ведущего агента.
+"""
