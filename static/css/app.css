@@ -5,6 +5,9 @@
    потому что их сравнивают взглядом по столбцу. */
 :root {
   --bg: #F3F5FD; --grid-ink: rgba(79, 107, 234, .13);
+  /* Лендинг: тетрадная бумага и красная ручка проверяющего. Ручка — только
+     пометка на главном (подчёркивание, круг), не цвет кнопок и текста. */
+  --paper: #F8F6F1; --paper-2: #FFFFFF; --pen: #C8323F;
   --card: #FFFFFF; --card-2: #F5F7FE; --card-3: #FBFCFF;
   --primary: #4F6BEA; --primary-2: #7C90F8; --primary-3: #8FA2FF;
   --primary-dark: #2E45B8; --primary-deep: #2E3A8C; --primary-soft: #E6EBFE;
@@ -68,6 +71,7 @@
 /* Тёмная тема — не инверсия: контраст и акцент подобраны отдельно. */
 :root[data-theme="dark"] {
   --bg: #10142A; --grid-ink: rgba(124, 144, 248, .08);
+  --paper: #10142A; --paper-2: #171D33; --pen: #F0697D;
   --card: #171D33; --card-2: #1E2540; --card-3: #1E2540;
   --night: #2C3763; --night-2: #4A5CB8; --night-ink: #EEF1FA; --night-muted: #C5CEE5; --night-line: rgba(255, 255, 255, .2);
   --primary: #7C90F8; --primary-2: #9BAAFF; --primary-3: #9BAAFF; --on-primary: #10142A;
@@ -129,6 +133,7 @@
 }
 :root[data-theme="graphite"] {
   --bg: #15171C; --grid-ink: rgba(124, 144, 248, .08);
+  --paper: #15171C; --paper-2: #1D2027; --pen: #F0697D;
   --card: #1D2027; --card-2: #252932; --card-3: #252932;
   --night: #363C48; --night-2: #4E5665; --night-ink: #F1F3F6; --night-muted: #C8CDD5; --night-line: rgba(255, 255, 255, .2);
   --primary: #5D6470; --primary-2: #9AA3B2; --primary-3: #9AA3B2;
@@ -157,6 +162,7 @@ html[data-theme="graphite"], html[data-theme="dark"] { color-scheme: dark; }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]):not([data-theme="sunrise"]):not([data-theme="forest"]):not([data-theme="graphite"]) {
     --bg: #10142A; --grid-ink: rgba(124, 144, 248, .08);
+    --paper: #10142A; --paper-2: #171D33; --pen: #F0697D;
     --card: #171D33; --card-2: #1E2540; --card-3: #1E2540;
     --night: #2C3763; --night-2: #4A5CB8; --night-ink: #EEF1FA; --night-muted: #C5CEE5; --night-line: rgba(255, 255, 255, .2);
     --primary: #7C90F8; --primary-2: #9BAAFF; --primary-3: #9BAAFF; --on-primary: #10142A;

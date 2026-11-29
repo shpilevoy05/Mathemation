@@ -326,7 +326,7 @@
         primary.addEventListener("click", () => storage.set(`demo-tour:${here}`, "done"));
       } else if (state.final && DEMO.signup_url) {
         primary = document.createElement("a"); primary.href = DEMO.signup_url;
-        primary.textContent = DEMO.price ? `Начать: ${DEMO.price.trial_days} дней бесплатно` : "Начать заниматься";
+        primary.textContent = "Начать заниматься";
       } else {
         primary = document.createElement("button"); primary.type = "button"; primary.textContent = "Готово";
         primary.addEventListener("click", () => close(true));
@@ -340,7 +340,7 @@
         const strong = document.createElement("strong"); strong.textContent = DEMO.price.amount;
         amount.append(strong, ` ${DEMO.price.period}`);
         const note = document.createElement("p");
-        note.textContent = `Первые ${DEMO.price.trial_days} дней бесплатно, без карты. Отмена в любой момент. `;
+        note.textContent = "Условия и сроки — на странице тарифов. ";
         const plans = document.createElement("a"); plans.href = DEMO.price.pricing_url; plans.textContent = "Все тарифы";
         note.append(plans);
         price.append(amount, note);
