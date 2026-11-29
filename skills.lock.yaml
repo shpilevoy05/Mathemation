@@ -85,12 +85,30 @@ skills:
     vendor_dir: vercel
     enabled_for: [claude, codex]
 
-  - name: elayadesign-landing       # landing-page-design (лендинги; визуальные правила уступают matemacia-design-system)
+  - name: elayadesign-landing       # landing-page-design, figma-designer (визуальные правила уступают matemacia-design-system)
     repository: elayadesign/ai-design-skills
-    commit: "a2735a3eaf092eaaffb6dc17df25de33ef3bd048"
-    reviewed_at: "2026-10-26"
-    audit: "чисто; один SKILL.md без скриптов и сетевых вызовов, MIT; визуальные правила конфликтуют с дизайн-системой проекта — при конфликте действует приоритет из AGENTS.md"
+    commit: "456d9e0d3e2d84c748bb143c6ca3d90c45e16213"
+    reviewed_at: "2026-11-29"
+    audit: "чисто; два SKILL.md без скриптов и сетевых вызовов, MIT; обновление landing-page-design — таблица стилей текста, запрет выдумывать факты на реальной странице, проверка 390px; визуальные правила конфликтуют с дизайн-системой проекта — при конфликте действует приоритет из AGENTS.md"
     vendor_dir: elayadesign
+    enabled_for: [claude, codex]
+
+  - name: heydamir-unslop           # unslop: убирает «ИИ-шный» вид интерфейса (лендинг)
+    repository: heydamir/unslop
+    commit: "620163eedb3529d9cd23a3994ed8d287d06f760d"
+    reviewed_at: "2026-11-29"
+    audit: "чисто; CC-BY-4.0 (сохранять авторство Damir Sokolovsky); скрипты snapshot/story — локальные скриншоты и видео через Playwright и ffmpeg, сами ничего не ставят и в сеть не ходят, кроме локального сервера; Playwright в проекте не установлен — без одобрения зависимости скрипты не запускать"
+    vendor_dir: heydamir
+    accepted_findings: [AUD-010, AUD-030, AUD-081]  # CHROME_PATH из окружения, RegExp.exec, webp-референсы в references/refs
+    enabled_for: [claude, codex]
+
+  - name: benjitaylor-stageshow     # stageshow: макеты интерфейса продукта для лендинга (React)
+    repository: benjitaylor/skills
+    commit: "299140fafd08df55a9c234e610c3f64af3f45531"
+    reviewed_at: "2026-11-29"
+    audit: "чисто; MIT; кит и примеры на React/TSX — в проекте React нет, разметку и CSS переносить вручную на токены дизайн-системы; scripts/* (съёмка через playwright-core, Vite, PostCSS) требуют npm-зависимостей — без одобрения не ставить и не запускать"
+    vendor_dir: benjitaylor
+    accepted_findings: [AUD-010, AUD-020, AUD-030, AUD-031, AUD-042, AUD-071, AUD-081]  # NODE_ENV/CHROME_PATH, fetch в тексте примера, RegExp.exec, base64 PNG-иконки, подпись «~/code» на макете, «concat», картинки примеров
     enabled_for: [claude, codex]
 
 not_found:                          # из целевого документа, репозитории не существуют/не найдены
