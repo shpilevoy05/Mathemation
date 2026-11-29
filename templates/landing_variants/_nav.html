@@ -1,0 +1,15 @@
+<header class="av-nav-wrap">
+  <div class="av-nav">
+    <a class="nav-logo" href="/" aria-label="Матемация">{% include "partials/logo.html" with size="sm" %}</a>
+    <nav class="nav-links" aria-label="Разделы">
+      <a href="#how">Как это работает</a><a href="#faq">Вопросы</a><a href="{{ pricing_url|default:'/pricing/' }}">Тарифы</a>
+    </nav>
+    <a class="nav-login" href="{{ login_url }}">Войти</a>
+    <a class="av-btn av-btn-sm av-btn-dark" href="{{ demo_urls.student }}">Открыть демо</a>
+    <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="lp-menu" aria-label="Меню"><span></span><span></span></button>
+  </div>
+</header>
+<div class="menu" id="lp-menu" hidden>
+  <a href="#how">Как это работает</a><a href="#faq">Вопросы</a><a href="{{ pricing_url|default:'/pricing/' }}">Тарифы</a><a href="{{ login_url }}">Войти</a>
+  <a class="av-btn av-btn-lg av-btn-dark" href="{{ demo_urls.student }}">Открыть демо</a>
+</div>

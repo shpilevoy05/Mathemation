@@ -71,7 +71,7 @@ body:has(.lp) { background: var(--paper); }
 .traj { padding: var(--space-6) var(--space-6) var(--space-4); }
 .traj-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-1) var(--space-3); margin-bottom: var(--space-3); font: 600 var(--fs-base) var(--display); }
 .traj-meta { color: var(--muted); font: 400 var(--fs-xs) var(--ui); }
-.scan { position: absolute; left: -24px; bottom: 0; width: 42%; padding: var(--space-2) var(--space-2) 0; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--paper-2); box-shadow: var(--shadow-lift); color: var(--muted); text-decoration: none; transform: rotate(-2deg); transition: transform .2s var(--lp-ease); }
+.scan { position: absolute; left: -24px; bottom: 0; width: 42%; padding: var(--space-2); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--paper-2); box-shadow: var(--shadow-lift); color: var(--muted); text-decoration: none; transform: rotate(-2deg); transition: transform .2s var(--lp-ease); }
 .scan:hover { transform: rotate(0); }
 .scan img { display: block; width: 100%; height: auto; border-radius: 6px; }
 .scan-cap { display: block; padding: var(--space-2) var(--space-1) var(--space-2-5); font-size: var(--fs-xs); line-height: 1.35; }

@@ -1,0 +1,79 @@
+{% extends "landing_variants/_base.html" %}
+{% load static %}
+{% block av_body %}
+{% comment %}
+Вариант A — ближе всего к Acctual: белое полотно, короткий заголовок по центру,
+под ним панель 32px со стопкой «бумажных» артефактов продукта. Индиго — пунктуация.
+{% endcomment %}
+<section class="av-hero av-hero-center" aria-labelledby="av-title">
+  <div class="wrap">
+    <p class="av-eyebrow">Профильная математика · ЕГЭ</p>
+    <h1 id="av-title" class="av-h1">До экзамена {{ exam_countdown.phrase|default:"восемь месяцев" }}. Мы&nbsp;расписали их по&nbsp;часам</h1>
+    <p class="av-lead">Диагностика навыков, план под ваши часы и&nbsp;прогноз балла каждую неделю — ученику и&nbsp;родителю.</p>
+    <div class="av-cta av-center-row">
+      <a class="av-btn av-btn-lg av-btn-dark" href="{{ demo_urls.student }}">Открыть демо без регистрации</a>
+      <a class="av-btn av-btn-lg av-btn-line" href="{% url 'demo_lessons' %}">Разбор демоверсии</a>
+    </div>
+  </div>
+  <div class="wrap">
+    <div class="av-panel av-stage">
+      <div class="av-stack">
+        <div class="av-paper av-p-left" aria-hidden="true">{% include "partials/landing/art_diag.html" %}</div>
+        <figure class="av-paper av-p-mid">
+          <figcaption class="traj-head"><span>Траектория Ани</span><span class="traj-meta">пример · при текущем темпе</span></figcaption>
+          {% include "partials/landing/chart.html" %}
+        </figure>
+        <div class="av-paper av-p-right step is-on" aria-hidden="true">{% include "partials/landing/art_report.html" %}</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="av-sec" aria-labelledby="av-what">
+  <div class="wrap">
+    <div class="av-split-head">
+      <h2 id="av-what" class="av-h2">Всё, что обычно держит в&nbsp;голове репетитор, — на&nbsp;одном экране</h2>
+      <p class="av-lead">Матемация решает, что учить сегодня, и&nbsp;следит, чтобы до&nbsp;июня хватило времени.</p>
+    </div>
+    <div class="av-bento">
+      <article class="av-tile av-tint-ice av-tile-wide step">
+        <div class="av-tile-copy"><h3>Карта навыков</h3><p>Видно не только где ошибки, но и что мешает их исправить: логарифмы часто держатся на степенях.</p></div>
+        <div class="av-tile-art">{% include "partials/landing/art_map.html" %}</div>
+      </article>
+      <article class="av-tile av-tint-lav step">
+        <div class="av-tile-copy"><h3>План на ваши часы</h3><p>Пропустили день — задания расходятся по неделе, а не наваливаются завтра.</p></div>
+        <div class="av-tile-art">{% include "partials/landing/art_plan.html" %}</div>
+      </article>
+      <article class="av-tile av-tint-warm">
+        <div class="av-tile-copy"><h3>Ошибки возвращаются</h3><p>Каждая ошибка приходит на повтор через 1, 3, 7 и 30 дней, уже на похожей задаче.</p></div>
+        <div class="av-tile-art av-tile-days">
+          <p class="av-days-k">Ошибка в задании 6 вернётся через</p>
+          <ol class="av-days"><li><b>1</b>день</li><li><b>3</b>дня</li><li><b>7</b>дней</li><li><b>30</b>дней</li></ol>
+        </div>
+      </article>
+      <article class="av-tile av-tint-mint av-tile-wide step">
+        <div class="av-tile-copy"><h3>Прогноз, а не обещание</h3><p>Интервал по ответам самого ученика. Пробники с проверкой эксперта уточняют его по ходу года.</p></div>
+        <div class="av-tile-art">{% include "partials/landing/art_exam.html" %}</div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="av-sec av-band" id="how" aria-labelledby="av-how">
+  <div class="wrap">
+    <p class="av-eyebrow">Как это работает</p>
+    <h2 id="av-how" class="av-h2">От диагностики до июня</h2>
+    <ol class="av-rows">
+      <li><span class="av-row-n">01</span><b>Сегодня</b><p>Входная диагностика по задачам первой части. Можно прерваться и вернуться.</p></li>
+      <li><span class="av-row-n">02</span><b>Первая неделя</b><p>Карта навыков показывает, с каких тем начинать.</p></li>
+      <li><span class="av-row-n">03</span><b>Каждый день</b><p>План на 40–70 минут в пределах выбранных часов.</p></li>
+      <li><span class="av-row-n">04</span><b>Каждый понедельник</b><p>Родитель получает отчёт: успевает ли ребёнок к цели.</p></li>
+      <li><span class="av-row-n">05</span><b>Июнь</b><p>Экзамен с понятным прогнозом, без сюрпризов на апрельском пробнике.</p></li>
+    </ol>
+  </div>
+</section>
+
+{% include "landing_variants/_reviews.html" %}
+{% include "landing_variants/_faq.html" %}
+{% include "landing_variants/_final.html" %}
+{% endblock %}

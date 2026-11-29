@@ -1,7 +1,9 @@
 """Server-rendered student cabinet views."""
 
+from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
+from django.http import Http404
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.templatetags.static import static
@@ -11,6 +13,7 @@ from apps.billing.gate import require_feature
 from apps.exams.services import exam_countdown
 
 from apps.practice.models import Attempt
+from apps.showcase.demo_lessons import DEMO_LESSONS
 from apps.showcase.services import cached_showcase_render
 
 from . import services
@@ -26,22 +29,37 @@ def _render_student_page(request, template_name, context_factory, *args, **kwarg
     return render(request, template_name, context)
 
 
+def _landing_context(request) -> dict:
+    return {
+        "demo_urls": {"student": "/demo/", "parent": "/demo/parent/"},
+        "signup_url": reverse("signup"),
+        "login_url": reverse("login"),
+        "pricing_url": reverse("pricing"),
+        "telegram_url": "https://t.me/matemationege",
+        "canonical_url": public_url(request, "/"),
+        "og_image_url": public_url(request, static("img/og-landing.png")),
+        "exam_countdown": exam_countdown(),
+    }
+
+
+LANDING_VARIANTS = ("a", "b", "c")
+
+
+def landing_variant(request, slug):
+    """Варианты лендинга на выбор владельцу: видны только при DEBUG или сотруднику.
+
+    Не кэшируются и закрыты от индексации: это черновики, а не вторая главная.
+    """
+    if slug not in LANDING_VARIANTS or not (settings.DEBUG or request.user.is_staff):
+        raise Http404
+    context = _landing_context(request)
+    context.update({"variant": slug, "variants": LANDING_VARIANTS, "lessons": DEMO_LESSONS})
+    return render(request, f"landing_variants/{slug}.html", context)
+
+
 def dashboard(request):
     if not request.user.is_authenticated:
-        return cached_showcase_render(
-            request,
-            "landing.html",
-            {
-                "demo_urls": {"student": "/demo/", "parent": "/demo/parent/"},
-                "signup_url": reverse("signup"),
-                "login_url": reverse("login"),
-                "pricing_url": reverse("pricing"),
-                "telegram_url": "https://t.me/matemationege",
-                "canonical_url": public_url(request, "/"),
-                "og_image_url": public_url(request, static("img/og-landing.png")),
-                "exam_countdown": exam_countdown(),
-            },
-        )
+        return cached_showcase_render(request, "landing.html", _landing_context(request))
     if is_smm(request.user) and not (
         is_methodist(request.user) or is_expert(request.user)
     ):

@@ -282,6 +282,7 @@ urlpatterns = [
         name="demo_lesson_check",
     ),
     path("", web_views.dashboard, name="dashboard"),
+    path("landing/<slug:slug>/", web_views.landing_variant, name="landing_variant"),
     path("map/", web_views.knowledge_map, name="knowledge_map"),
     path("map/node/<int:node_id>/", web_views.knowledge_node, name="knowledge_node"),
     path("track/", web_views.track, name="track"),

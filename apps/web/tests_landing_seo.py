@@ -133,3 +133,44 @@ class SearchDiscoveryTests(TestCase):
                 self.assertContains(
                     sitemap, f"<loc>https://matemacia.ru{path}</loc>"
                 )
+
+
+class LandingVariantTests(TestCase):
+    """Варианты лендинга по референсу Acctual — только для сравнения командой."""
+
+    @override_settings(DEBUG=False)
+    def test_variants_are_hidden_from_guests_in_production(self):
+        for slug in ("a", "b", "c"):
+            with self.subTest(slug=slug):
+                response = self.client.get(reverse("landing_variant", args=[slug]))
+                self.assertEqual(response.status_code, 404)
+
+    @override_settings(DEBUG=False)
+    def test_staff_sees_variants_in_production(self):
+        from django.contrib.auth import get_user_model
+
+        staff = get_user_model().objects.create_user(
+            username="variant-staff", password="x", is_staff=True
+        )
+        self.client.force_login(staff)
+        response = self.client.get(reverse("landing_variant", args=["a"]))
+        self.assertEqual(response.status_code, 200)
+
+    @override_settings(DEBUG=True)
+    def test_variants_render_without_indexing_or_methodist_caption(self):
+        for slug in ("a", "b", "c"):
+            with self.subTest(slug=slug):
+                response = self.client.get(reverse("landing_variant", args=[slug]))
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, 'name="robots" content="noindex, nofollow"')
+                self.assertContains(response, "css/landing-av.css")
+                self.assertNotContains(response, "Из разбора методиста")
+
+    @override_settings(DEBUG=True)
+    def test_unknown_variant_is_not_found(self):
+        response = self.client.get(reverse("landing_variant", args=["z"]))
+        self.assertEqual(response.status_code, 404)
+
+    def test_main_landing_has_no_methodist_caption(self):
+        response = self.client.get("/")
+        self.assertNotContains(response, "Из разбора методиста")

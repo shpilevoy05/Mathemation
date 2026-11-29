@@ -66,10 +66,9 @@
         <figcaption class="traj-head"><span>Траектория Ани</span><span class="traj-meta">пример · прогноз при текущем темпе</span></figcaption>
         {% include "partials/landing/chart.html" %}
       </div>
-      <a class="scan" href="{% url 'demo_lesson' 12 %}">
+      <a class="scan" href="{% url 'demo_lesson' 12 %}" aria-label="Разбор задания 12 демоверсии от методиста">
         <img src="{% static 'img/landing/methodist-task12.webp' %}" width="690" height="480" loading="eager" decoding="async"
              alt="Рукописный разбор методиста: производная, знаки на отрезке и наименьшее значение функции, ответ −83">
-        <span class="scan-cap">Из разбора методиста · задание 12 демоверсии</span>
       </a>
     </figure>
   </div>

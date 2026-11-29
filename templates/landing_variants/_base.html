@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% load static assets %}
+{% block title %}Вариант {{ variant|upper }} — лендинг Матемации{% endblock %}
+{% block extra_head %}
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="stylesheet" href="{% asset 'css/landing.css' %}">
+  <link rel="stylesheet" href="{% asset 'css/landing-av.css' %}">
+  <script src="{% asset 'js/landing.js' %}" defer></script>
+{% endblock %}
+{% block main_class %}landing-shell{% endblock %}
+{% block content %}
+{% comment %}
+Варианты лендинга по референсу Acctual (docs/design/landing-reference-acctual.md),
+переложенному на токены бренда. Видны только при DEBUG или сотруднику.
+{% endcomment %}
+<div class="lp av av-{{ variant }}">
+<a class="skip" href="#lp-main">К содержанию</a>
+<nav class="av-switch" aria-label="Варианты лендинга">
+  <span>Вариант</span>
+  {% for v in variants %}<a href="{% url 'landing_variant' v %}"{% if v == variant %} aria-current="page"{% endif %}>{{ v|upper }}</a>{% endfor %}
+  <a href="/">Текущий</a>
+</nav>
+{% include "landing_variants/_nav.html" %}
+<div id="lp-main">
+{% block av_body %}{% endblock %}
+</div>
+{% include "landing_variants/_footer.html" %}
+</div>
+{% endblock %}
