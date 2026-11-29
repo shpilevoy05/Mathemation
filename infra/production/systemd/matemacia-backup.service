@@ -8,6 +8,12 @@ Type=oneshot
 User=root
 WorkingDirectory=/srv/matemacia
 Environment=ENV_FILE=/srv/matemacia/.env.production
+# В .env.production POSTGRES_HOST=postgres — это имя внутри сети Docker, с хоста
+# оно не резолвится. База опубликована только на 127.0.0.1:5432 (см.
+# docker-compose.yml), TLS там нет. Эти значения перекрывают env-файл.
+Environment=POSTGRES_HOST=127.0.0.1
+Environment=POSTGRES_PORT=5432
+Environment=POSTGRES_SSLMODE=disable
 ExecStart=/srv/matemacia/infra/production/backup.sh
 Nice=10
 IOSchedulingClass=best-effort

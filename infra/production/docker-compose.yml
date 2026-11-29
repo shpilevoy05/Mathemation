@@ -1,7 +1,15 @@
-# Прод: приложение, воркер и расписание в контейнерах, база и Redis —
-# управляемые сервисы облака. Их здесь нет намеренно: бэкапы, отказоустойчивость
-# и обновления версии на стороне провайдера, а держать рядом ещё и свой Postgres
-# означало бы две правды о том, где лежат данные.
+# Прод: всё на одном сервере — приложение, воркеры, расписание, nginx, а также
+# PostgreSQL и Valkey (совместимый с Redis кеш и брокер Celery).
+#
+# Почему база здесь, а не управляемая в облаке (решение 2026-11-29): у TimeWeb
+# управляемые базы есть только в Москве, а серверы — только в Новосибирске.
+# База в другом городе добавила бы ~50 мс к каждому запросу и вынудила бы
+# открыть её в интернет. Цена решения — сохранность данных на нас: ночной
+# зашифрованный бэкап (systemd/matemacia-backup.*) обязан работать и уезжать в
+# S3, а восстановление — проверяться (docs/deploy.md, «Бэкапы»).
+#
+# База и Valkey наружу не публикуются. Единственное исключение — порт базы на
+# 127.0.0.1 хоста: через него pg_dump из backup.sh снимает ночной дамп.
 #
 # Запуск:
 #   docker compose -f infra/production/docker-compose.yml --env-file .env.production run --rm release
@@ -14,6 +22,9 @@ x-app: &app
   image: matemacia-app:${APP_VERSION:-latest}
   env_file: [../../.env.production]
   restart: unless-stopped
+  depends_on:
+    postgres: { condition: service_healthy }
+    valkey: { condition: service_healthy }
   volumes:
     # Работы учеников переживают пересоздание контейнера. Каталог приватный:
     # у файлов нет публичного URL, наружу они уходят только через проверку прав.
@@ -24,6 +35,79 @@ x-app: &app
     options: { max-size: "20m", max-file: "5" }
 
 services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    # Имя базы, пользователь и пароль — те же POSTGRES_* из .env.production, что
+    # читает приложение: образ создаёт базу при первом старте пустого тома.
+    # Файл подключается целиком, как у приложения, чтобы все команды из
+    # docs/deploy.md работали без --env-file. Остальные переменные образ
+    # Postgres игнорирует; контейнер наружу не открыт.
+    env_file: [../../.env.production]
+    environment:
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C.UTF-8"
+    # Настройки под сервер 2 vCPU / 4 ГБ, где рядом живут приложение и воркеры.
+    command:
+      - postgres
+      - -c
+      - shared_buffers=512MB
+      - -c
+      - effective_cache_size=1536MB
+      - -c
+      - maintenance_work_mem=128MB
+      - -c
+      - work_mem=8MB
+      - -c
+      - max_connections=100
+      - -c
+      - log_min_duration_statement=1000
+    shm_size: 256mb
+    ports:
+      # Только loopback хоста: для pg_dump из backup.sh. Из интернета недоступно.
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    logging:
+      driver: json-file
+      options: { max-size: "20m", max-file: "5" }
+
+  valkey:
+    # Совместимый с Redis 7.2 сервер под открытой лицензией BSD; клиент redis-py,
+    # кеш Django и Celery работают с ним без изменений.
+    image: valkey/valkey:8-alpine
+    restart: unless-stopped
+    # В одной базе живут кеш и очередь Celery. volatile-lru вытесняет только
+    # ключи со сроком жизни (кеш), а очереди задач без срока — никогда:
+    # allkeys-lru при нехватке памяти молча удалял бы задачи.
+    # appendonly сохраняет очередь задач при перезапуске контейнера.
+    command:
+      - valkey-server
+      - --maxmemory
+      - 256mb
+      - --maxmemory-policy
+      - volatile-lru
+      - --appendonly
+      - "yes"
+      - --appendfsync
+      - everysec
+      - --save
+      - ""
+    volumes:
+      - valkey-data:/data
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    logging:
+      driver: json-file
+      options: { max-size: "20m", max-file: "5" }
+
   # Разовый прогон перед выкладкой: миграции и проверка прод-настроек.
   release:
     <<: *app
@@ -95,3 +179,6 @@ volumes:
   static:
   media:
   private-media:
+  # Данные базы. Том не удалять: `docker compose down -v` стирает базу целиком.
+  pgdata:
+  valkey-data:
