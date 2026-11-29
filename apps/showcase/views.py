@@ -168,3 +168,113 @@ class DemoCheckView(views.APIView):
 
     def get(self, request):
         return HttpResponseNotAllowed(["POST"])
+
+
+# ---------- Бесплатные уроки: разбор демоверсии ЕГЭ ----------
+
+def _demo_lesson_or_404(number: int):
+    from django.http import Http404
+
+    from .demo_lessons import DEMO_LESSONS_BY_NUMBER
+
+    lesson = DEMO_LESSONS_BY_NUMBER.get(number)
+    if lesson is None:
+        raise Http404
+    return lesson
+
+
+def _demo_lesson_context():
+    student = showcase_student()
+    demo = demo_payload("student", student)
+    # Без ученицы-примера уроки всё равно работают: им нужна только шапка демо.
+    return student, demo
+
+
+@ensure_csrf_cookie
+@require_GET
+def demo_lessons(request):
+    from .demo_lessons import DEMO_LESSONS
+
+    student, demo = _demo_lesson_context()
+    return cached_showcase_render(
+        request,
+        "demo_lessons.html",
+        {"student": student, "demo": demo, "lessons": DEMO_LESSONS},
+        demo=demo,
+        chrome_student=student,
+    )
+
+
+@ensure_csrf_cookie
+@require_GET
+def demo_lesson(request, number: int):
+    from .demo_lessons import DEMO_LESSONS
+
+    lesson = _demo_lesson_or_404(number)
+    student, demo = _demo_lesson_context()
+    numbers = [item.number for item in DEMO_LESSONS]
+    index = numbers.index(number)
+    return cached_showcase_render(
+        request,
+        "demo_lesson.html",
+        {
+            "student": student,
+            "demo": demo,
+            "lesson": lesson,
+            "previous": DEMO_LESSONS[index - 1] if index > 0 else None,
+            "next": DEMO_LESSONS[index + 1] if index + 1 < len(DEMO_LESSONS) else None,
+        },
+        demo=demo,
+        chrome_student=student,
+    )
+
+
+class DemoLessonPlaybackView(views.APIView):
+    """GET /demo/api/lessons/<n>/playback/ — ссылка на фрагмент разбора.
+
+    Тот же формат, что у ссылки обычного занятия: плеер на странице собирает
+    общий код app.js. Подпись Kinescope работает и для гостя — без ученика в
+    токене.
+    """
+
+    permission_classes = [AllowAny]
+
+    def get(self, request, number: int):
+        from apps.content.video import kinescope_link
+
+        lesson = _demo_lesson_or_404(number)
+        if not lesson.video_id:
+            return Response({"detail": "Фрагмент разбора ещё не загружен."}, status=status.HTTP_404_NOT_FOUND)
+        link = kinescope_link(
+            SimpleNamespace(video_url=lesson.video_url, video_provider="kinescope"), None
+        )
+        return Response(link.as_dict())
+
+
+class DemoLessonCheckSerializer(serializers.Serializer):
+    answer = serializers.CharField(max_length=500, allow_blank=True)
+
+
+@method_decorator(csrf_protect, name="dispatch")
+class DemoLessonCheckView(views.APIView):
+    """POST /demo/api/lessons/<n>/check/ — проверка ответа без записи попытки."""
+
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "demo_check"
+
+    def post(self, request, number: int):
+        lesson = _demo_lesson_or_404(number)
+        if not lesson.checkable:
+            return Response({"detail": "Задание второй части в демо не проверяется."}, status=status.HTTP_404_NOT_FOUND)
+        serializer = DemoLessonCheckSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        # Та же нормализация, что у задач банка: запятая и точка, пробелы, знак.
+        task = Assignment(correct_answer=lesson.answer, answer_type=Assignment.AnswerType.NUMBER)
+        result = task.check_answer(serializer.validated_data["answer"])
+        if result is None:
+            return Response({"correct": None, "message": "Не удалось разобрать запись ответа."})
+        return Response({
+            "correct": bool(result),
+            "message": "Верно." if result else "Пока неверно. Посмотрите разбор ещё раз и попробуйте снова.",
+        })

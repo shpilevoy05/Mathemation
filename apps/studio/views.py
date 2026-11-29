@@ -281,7 +281,7 @@ def task_edit(request, assignment_id=None):
     )
     has_attempts = assignment.pk and assignment.attempts.exists()
     if request.method == "POST":
-        form = AssignmentForm(request.POST, instance=assignment)
+        form = AssignmentForm(request.POST, request.FILES, instance=assignment)
         skill_formset = AssignmentSkillFormSet(
             request.POST, instance=assignment, prefix="skills"
         )

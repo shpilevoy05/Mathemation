@@ -8,6 +8,7 @@ from typing import Any
 from django.db.models import Case, IntegerField, Q, Value, When
 from django.utils import timezone
 
+from apps.content.mathtext import latex_to_plain
 from apps.content.models import Assignment, Lesson, TheoryBlock
 
 from .models import BrandProfile, ContentIdea, Post, Rubric, SocialTaskPermission
@@ -77,12 +78,12 @@ class AssignmentOfDaySource(ContentSource):
         assignment = permission.assignment
         return SourceMaterial(
             facts={
-                "statement": assignment.statement,
+                "statement": latex_to_plain(assignment.statement),
                 "correct_answer": assignment.correct_answer,
                 "reference_solution": assignment.reference_solution,
             },
             reference_text=(
-                f"{assignment.title}\n\n{assignment.statement}\n\n"
+                f"{assignment.title}\n\n{latex_to_plain(assignment.statement)}\n\n"
                 f"Ответ: {assignment.correct_answer}\n\n{assignment.reference_solution}"
             ),
             source_ref=f"assignment:{assignment.pk}",
@@ -174,12 +175,12 @@ def material_for_post(post: Post) -> SourceMaterial | None:
             return None
         return SourceMaterial(
             facts={
-                "statement": assignment.statement,
+                "statement": latex_to_plain(assignment.statement),
                 "correct_answer": assignment.correct_answer,
                 "reference_solution": assignment.reference_solution,
             },
             reference_text=(
-                f"{assignment.title}\n\n{assignment.statement}\n\n"
+                f"{assignment.title}\n\n{latex_to_plain(assignment.statement)}\n\n"
                 f"Ответ: {assignment.correct_answer}\n\n{assignment.reference_solution}"
             ),
             source_ref=post.source_ref,

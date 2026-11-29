@@ -59,6 +59,12 @@
     </a>
   {% endif %}
 
+  {% if demo.active and demo.role == "student" %}
+  <section class="card card-wide demo-lessons-entry" aria-labelledby="demo-lessons-title">
+    <div><p class="eyebrow">Бесплатно</p><h2 id="demo-lessons-title">Разбор демоверсии ЕГЭ</h2><p class="muted">15 уроков: методист решает задания демоверсии — всю первую часть и задания 13, 15, 16, — а вы пробуете сами.</p></div>
+    <a class="button button-primary" href="{% url 'demo_lessons' %}">Смотреть уроки</a>
+  </section>
+  {% endif %}
   {% if demo.try_tasks %}{% include "partials/demo_try.html" %}{% endif %}
   <section class="card card-wide forecast-card">
     <div class="section-heading">

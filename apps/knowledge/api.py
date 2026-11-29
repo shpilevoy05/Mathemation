@@ -80,6 +80,7 @@ class NodeDetailView(views.APIView):
         )
         s = node_states(student).get(node.id, {})
 
+        from apps.content.materials import published_learning_materials
         from apps.content.services import published_lessons
         from apps.billing.access import Feature, feature_access
         accessible = feature_access(request.user, Feature.LESSONS).allowed
@@ -88,10 +89,24 @@ class NodeDetailView(views.APIView):
             {"id": lesson.id, "title": lesson.title}
             for lesson in published
         ]
-        theory = []
-        for lesson in published.prefetch_related("theory_blocks"):
-            for block in lesson.theory_blocks.all():
-                theory.append({"title": block.title, "body": block.body})
+        materials = (
+            published_learning_materials(node)
+            if accessible else {"theory_blocks": [], "conspect_pages": []}
+        )
+        theory = [
+            {"title": block.title, "body": block.body}
+            for block in materials["theory_blocks"]
+        ]
+        conspect_pages = [
+            {
+                "id": page.id,
+                "image_url": page.image.url if page.image else "",
+                "source_key": page.source_key,
+                "source_page": page.source_page,
+                "order": page.order,
+            }
+            for page in materials["conspect_pages"]
+        ]
 
         from apps.practice.models import MistakeBacklogItem
 
@@ -120,6 +135,7 @@ class NodeDetailView(views.APIView):
             "decay_percent": s.get("decay_percent", 0),
             "last_practiced_at": s.get("last_practiced_at"),
             "theory": theory,
+            "conspect_pages": conspect_pages,
             "lessons": lessons,
             "mistake_history": mistakes,
         })

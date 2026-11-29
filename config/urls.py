@@ -269,6 +269,18 @@ urlpatterns = [
     path("demo/leagues/", showcase_views.demo_page, {"page": "leagues"}, name="demo_leagues"),
     path("demo/shop/", showcase_views.demo_page, {"page": "shop"}, name="demo_shop"),
     path("demo/parent/", showcase_views.demo_parent, name="demo_parent"),
+    path("demo/lessons/", showcase_views.demo_lessons, name="demo_lessons"),
+    path("demo/lessons/<int:number>/", showcase_views.demo_lesson, name="demo_lesson"),
+    path(
+        "demo/api/lessons/<int:number>/playback/",
+        showcase_views.DemoLessonPlaybackView.as_view(),
+        name="demo_lesson_playback",
+    ),
+    path(
+        "demo/api/lessons/<int:number>/check/",
+        showcase_views.DemoLessonCheckView.as_view(),
+        name="demo_lesson_check",
+    ),
     path("", web_views.dashboard, name="dashboard"),
     path("map/", web_views.knowledge_map, name="knowledge_map"),
     path("map/node/<int:node_id>/", web_views.knowledge_node, name="knowledge_node"),
@@ -279,7 +291,7 @@ urlpatterns = [
     path("arena/match/<int:match_id>/", web_views.arena_match, name="arena_match"),
     path("lesson/<int:node_id>/", web_views.lesson, name="lesson"),
     path(
-        "lesson/<int:node_id>/summary.md",
+        "lesson/<int:node_id>/konspekt/",
         lesson_summary,
         name="lesson-summary",
     ),

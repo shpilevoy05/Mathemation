@@ -1,8 +1,10 @@
 from django.contrib import admin
+from django.utils.html import format_html
 
 from .models import (
     Assignment,
     AssignmentSkillTag,
+    ConspectPage,
     Lesson,
     SolutionPath,
     SolutionStep,
@@ -14,6 +16,22 @@ from .models import (
 class TheoryBlockInline(admin.TabularInline):
     model = TheoryBlock
     extra = 1
+
+
+class ConspectPageInline(admin.TabularInline):
+    model = ConspectPage
+    fields = ["source_key", "source_page", "order", "image_link"]
+    readonly_fields = ["source_key", "source_page", "order", "image_link"]
+    extra = 0
+    can_delete = False
+    verbose_name = "страница конспекта"
+    verbose_name_plural = "Страницы конспекта"
+
+    @admin.display(description="Файл")
+    def image_link(self, obj):
+        if not obj.image:
+            return "—"
+        return format_html('<a href="{}">Открыть файл</a>', obj.image.url)
 
 
 class SkillTagInline(admin.TabularInline):
@@ -44,7 +62,7 @@ class LessonAdmin(admin.ModelAdmin):
     list_display = ["title", "node", "order", "has_video"]
     search_fields = ["title", "node__title", "node__code"]
     fields = ["node", "title", "order", "video_url", "video_duration_minutes"]
-    inlines = [TheoryBlockInline]
+    inlines = [TheoryBlockInline, ConspectPageInline]
 
     @admin.display(boolean=True, description="Видео")
     def has_video(self, obj):

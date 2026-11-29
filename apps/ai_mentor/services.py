@@ -8,6 +8,7 @@ from django.db import transaction
 from django.db.models import Count, Sum
 from django.utils import timezone
 
+from apps.content.mathtext import latex_to_plain
 from apps.practice.models import Attempt
 
 from .guardrails import check_hint, contains_final_answer
@@ -163,7 +164,7 @@ def request_hint(student, assignment, question: str, context: str) -> dict:
         assignment.exam_part == assignment.Part.PART1
         and assignment.correct_answer
         and contains_final_answer(
-            provider_text, assignment.correct_answer, assignment.statement
+            provider_text, assignment.correct_answer, latex_to_plain(assignment.statement)
         )
     ):
         failed_claims.append("final_answer")

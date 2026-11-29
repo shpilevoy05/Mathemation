@@ -4,7 +4,14 @@ from django import forms
 from django.forms import BaseFormSet, BaseInlineFormSet, formset_factory, inlineformset_factory
 
 from apps.billing.models import AddOn, Promotion, Tariff
-from apps.content.models import Assignment, AssignmentSkillTag, DailyChallenge, Lesson, TheoryBlock
+from apps.content.models import (
+    Assignment,
+    AssignmentSkillTag,
+    DailyChallenge,
+    Lesson,
+    TheoryBlock,
+    validate_assignment_image,
+)
 from apps.diagnostics.models import DiagnosticTest
 from apps.knowledge.models import KnowledgeDependency, KnowledgeNode, TopicCluster
 from apps.mocks.models import MockExam
@@ -130,7 +137,8 @@ class AssignmentForm(AccessibleFieldsMixin, forms.ModelForm):
     class Meta:
         model = Assignment
         fields = (
-            "title", "lesson", "statement", "exam_part", "difficulty", "max_score",
+            "title", "lesson", "statement", "image", "image_alt", "exam_part",
+            "difficulty", "max_score",
             "answer_type", "correct_answer", "answer_spec", "reference_solution",
             "arena_enabled",
         )
@@ -138,6 +146,8 @@ class AssignmentForm(AccessibleFieldsMixin, forms.ModelForm):
             "title": "Название",
             "lesson": "Урок",
             "statement": "Условие",
+            "image": "Картинка к условию",
+            "image_alt": "Описание картинки для незрячих",
             "exam_part": "Часть экзамена",
             "difficulty": "Сложность",
             "max_score": "Максимальный балл",
@@ -179,6 +189,20 @@ class AssignmentForm(AccessibleFieldsMixin, forms.ModelForm):
         if not 1 <= value <= 5:
             raise forms.ValidationError("Укажите сложность от 1 до 5.")
         return value
+
+    def clean_image(self):
+        image = self.cleaned_data.get("image")
+        validate_assignment_image(image)
+        return image
+
+    def clean(self):
+        cleaned_data = super().clean()
+        if cleaned_data.get("image") and not (cleaned_data.get("image_alt") or "").strip():
+            self.add_error(
+                "image_alt",
+                "Добавьте описание картинки для незрячих.",
+            )
+        return cleaned_data
 
 
 class AssignmentSkillForm(AccessibleFieldsMixin, forms.ModelForm):

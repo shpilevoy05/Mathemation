@@ -75,6 +75,8 @@ class DailyChallengeView(views.APIView):
                 "description": challenge.description,
                 "assignment_id": challenge.assignment_id,
                 "statement": challenge.assignment.statement,
+                "image_url": challenge.assignment.image_url,
+                "image_alt": challenge.assignment.image_alt,
             },
             "solved": state["solved"],
             "reward_xp": state["reward_xp"],

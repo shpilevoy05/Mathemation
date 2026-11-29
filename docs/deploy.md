@@ -343,6 +343,7 @@ docker compose -f infra/production/docker-compose.yml run --rm release   python 
 docker compose -f infra/production/docker-compose.yml run --rm release   python manage.py load_task12_materials
 docker compose -f infra/production/docker-compose.yml run --rm release   python manage.py load_part1_lessons --dry-run
 docker compose -f infra/production/docker-compose.yml run --rm release   python manage.py load_part1_lessons
+docker compose -f infra/production/docker-compose.yml run --rm release   python manage.py load_conspect_pages
 ```
 
 Сухой прогон обязателен: он показывает, что именно изменится в графе, по

@@ -19,6 +19,8 @@ from urllib.request import Request, urlopen
 from django.conf import settings
 from django.utils.module_loading import import_string
 
+from apps.content.mathtext import latex_to_plain
+
 from .privacy import defend_payload, merge_counts, pseudonym_for, scrub
 
 logger = logging.getLogger(__name__)
@@ -171,7 +173,9 @@ class LLMHintProvider(HintProvider):
         reference_solution = clean(
             assignment.reference_solution or "[эталонный разбор отсутствует]"
         )
-        statement = clean(assignment.statement)
+        # Формулы условия хранятся в LaTeX для браузера; модели отдаём школьную
+        # запись, чтобы она и отвечала ею: ответ проверяет разбор Unicode-формул.
+        statement = clean(latex_to_plain(assignment.statement))
         student_question = clean(question)
         hint_instruction = (
             "Первая подсказка должна быть мягче."

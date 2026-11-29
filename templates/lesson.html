@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load l10n %}
+{% load l10n conspect_text %}
 {% block title %}Занятие: {{ node.title|default:"" }} — Матемация{% endblock %}
 {% block content %}
 {% if not student %}
@@ -65,12 +65,13 @@
     <article class="card summary-card">
       <div class="section-heading">
         <div><h3>Конспект</h3><p class="muted">Ключевые факты, приёмы и условия задач занятия — одним файлом.</p></div>
-        <a class="button button-primary" href="{% url 'lesson-summary' node.id %}" download>Скачать конспект</a>
+        {% if conspect_pages or theory_blocks %}<a class="button button-primary" href="{% url 'lesson-summary' node.id %}?pdf=1" target="_blank" rel="noopener">Скачать PDF</a>{% endif %}
       </div>
+      {% if conspect_pages %}{% include "partials/conspect_pages.html" with pages=conspect_pages %}{% endif %}
       <details class="theory-summary">
         <summary><strong>Прочитать здесь</strong><span>Открыть</span></summary>
         {% for block in theory_blocks %}
-          <article class="theory-block"><h4>{{ block.title }}</h4><div>{{ block.body|linebreaksbr }}</div></article>
+          <article class="theory-block"><h4>{{ block.title }}</h4><div class="conspect-text">{{ block.body|conspect_html }}</div></article>
         {% empty %}
           <p class="muted">Конспект для темы готовится.</p>
         {% endfor %}
@@ -181,7 +182,7 @@
     </div>
     <div class="stage-actions">
       <a class="button button-primary" href="{% url 'track' %}">Вернуться на дорожку</a>
-      <a class="button" href="{% url 'lesson-summary' node.id %}" download>Скачать конспект</a>
+      {% if conspect_pages or theory_blocks %}<a class="button" href="{% url 'lesson-summary' node.id %}?pdf=1" target="_blank" rel="noopener">Скачать конспект (PDF)</a>{% endif %}
     </div>
   </section>
 

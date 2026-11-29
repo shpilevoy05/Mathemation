@@ -1,2 +1,3 @@
-{# Рисунок к условию задачи: SVG строится на сервере из спецификации задачи. #}
+{# Рисунок к условию задачи: SVG строится на сервере из спецификации задачи, картинку загружает методист. #}
 {% with svg=assignment.figure_svg %}{% if svg %}<figure class="task-figure">{{ svg }}</figure>{% endif %}{% endwith %}
+{% if assignment.image_url %}<figure class="task-figure task-figure-image"><img src="{{ assignment.image_url }}" alt="{{ assignment.image_alt }}" loading="lazy" decoding="async"></figure>{% endif %}

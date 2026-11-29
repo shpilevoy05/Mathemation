@@ -65,7 +65,8 @@
   window.fetch = function (input, init = {}) {
     const url = new URL(typeof input === "string" ? input : input.url, location.href);
     const method = (init.method || (typeof input === "string" ? "GET" : input.method) || "GET").toUpperCase();
-    if (method === "GET" || method === "HEAD" || !sameOrigin(url) || url.pathname === CHECK_URL) {
+    // Проверка ответа (общая и в бесплатных уроках) ничего не записывает.
+    if (method === "GET" || method === "HEAD" || !sameOrigin(url) || url.pathname === CHECK_URL || /^\/demo\/api\/lessons\/\d+\/check\/$/.test(url.pathname)) {
       return nativeFetch(input, init);
     }
     toast(SAVE_NOTE);
@@ -100,6 +101,34 @@
 
   document.addEventListener("submit", async event => {
     const form = event.target;
+    // Бесплатный урок по демоверсии: свой адрес проверки, задача не из банка.
+    const lessonForm = form.closest("[data-demo-lesson-form]");
+    if (lessonForm) {
+      event.preventDefault(); event.stopImmediatePropagation();
+      const verdict = lessonForm.parentElement.querySelector("[data-verdict]");
+      const button = lessonForm.querySelector("button[type=submit]");
+      const answer = String(new FormData(lessonForm).get("answer") || "");
+      if (!answer.trim()) { showVerdict(verdict, { correct: null, message: "Введите ответ." }); return; }
+      button.disabled = true;
+      let result;
+      try {
+        const response = await nativeFetch(lessonForm.dataset.checkUrl, {
+          method: "POST", credentials: "same-origin",
+          headers: { "Content-Type": "application/json", "X-CSRFToken": decodeURIComponent(csrf()) },
+          body: JSON.stringify({ answer }),
+        });
+        result = response.status === 429
+          ? { correct: null, message: "Слишком много проверок подряд. Подождите минуту." }
+          : response.ok ? await response.json() : { correct: null, message: "Не получилось проверить ответ. Попробуйте ещё раз." };
+      } catch (_) {
+        result = { correct: null, message: "Не получилось проверить ответ. Проверьте соединение." };
+      }
+      showVerdict(verdict, result);
+      if (result.correct === true) verdict.textContent = "Верно! В полной версии решённая задача засчиталась бы в план и карту навыков.";
+      if (result.correct === false) verdict.textContent = "Пока неверно. Посмотрите разбор ещё раз и попробуйте снова.";
+      button.disabled = false;
+      return;
+    }
     // Ответ на задачу: проверяем по-настоящему, но без записи попытки.
     const attempt = form.closest("[data-attempt-form], [data-demo-try-form]");
     if (attempt) {

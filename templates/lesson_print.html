@@ -1,0 +1,98 @@
+{% load assets conspect_text %}<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>{{ node.title }} · конспект</title>
+  <link rel="icon" type="image/svg+xml" href="{% asset 'img/favicon.svg' %}">
+  <link rel="stylesheet" href="{% asset 'vendor/katex/katex.min.css' %}">
+  <script src="{% asset 'vendor/katex/katex.min.js' %}" defer></script>
+  <script src="{% asset 'vendor/katex/contrib/auto-render.min.js' %}" defer></script>
+  {% comment %}Отдельная страница без кабинета: её сохраняют в PDF или печатают. Слайды методиста идут альбомными листами, текст конспекта — книжными. Внешних шрифтов нет — печать не ждёт сеть.{% endcomment %}
+  <style>
+    :root { color-scheme: light; --ink: #1d2433; --muted: #5d6679; --line: #d9deea; --primary: #4258d6; }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 24px 16px 48px; background: #f3f5fa; color: var(--ink); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    .print-head, .slides, .notes { max-width: 1100px; margin-inline: auto; }
+    .print-head { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+    .print-head h1 { margin: 0; font-size: 1.4rem; line-height: 1.25; }
+    .print-head p { margin: 4px 0 0; color: var(--muted); font-size: .9rem; }
+    .print-button { padding: 10px 18px; border: 0; border-radius: 10px; background: var(--primary); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+    .print-button:focus-visible { outline: 3px solid #9fb0ff; outline-offset: 2px; }
+    .slides { display: grid; gap: 16px; padding: 0; list-style: none; }
+    .slides li { overflow: hidden; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+    .slides img { display: block; width: 100%; height: auto; }
+    .notes { margin-top: 24px; padding: 24px 28px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+    .notes h2 { margin: 0 0 12px; font-size: 1.15rem; }
+    .notes article + article { margin-top: 16px; }
+    .notes h3 { margin: 0 0 8px; font-size: 1rem; color: var(--muted); }
+    .notes p { margin: 0 0 10px; }
+    .notes ul, .notes ol { margin: 0 0 10px; padding-left: 1.3rem; }
+    .notes li + li { margin-top: 4px; }
+    .katex-display { overflow-x: auto; overflow-y: hidden; }
+    .empty { max-width: 640px; margin: 48px auto; text-align: center; color: var(--muted); }
+    @page { size: A4 landscape; margin: 8mm; }
+    @page notes { size: A4 portrait; margin: 16mm 14mm; }
+    @media print {
+      body { padding: 0; background: #fff; font-size: 11pt; }
+      .print-head { margin: 0 0 4mm; }
+      .print-head h1 { font-size: 13pt; }
+      .print-head p { font-size: 9pt; }
+      .print-button { display: none; }
+      .slides { display: block; max-width: none; }
+      .slides li { display: flex; align-items: center; justify-content: center; height: calc(210mm - 16mm - 2px); border: 0; border-radius: 0; break-inside: avoid; break-after: page; }
+      .slides li:first-child { height: calc(210mm - 16mm - 14mm); }
+      .slides li:last-child { break-after: auto; }
+      .slides img { width: auto; max-width: 100%; max-height: 100%; }
+      .notes { page: notes; max-width: none; margin: 0; padding: 0; border: 0; break-before: page; }
+      .slides:empty + .notes, .print-head + .notes { break-before: auto; }
+      .notes article { break-inside: avoid-page; }
+    }
+  </style>
+</head>
+<body>
+  <header class="print-head">
+    <div>
+      <h1>{{ node.title }}</h1>
+      <p>Матемация · конспект занятия{% if pages %} · слайдов: {{ pages|length }}{% endif %}</p>
+    </div>
+    {% if pages or theory_blocks %}<button class="print-button" type="button" onclick="window.print()">Сохранить в PDF или распечатать</button>{% endif %}
+  </header>
+  {% if pages %}
+  <ol class="slides">
+    {% for page in pages %}
+      <li><img src="{{ page.image.url }}" alt="Слайд {{ forloop.counter }} конспекта методиста"{% if page.width %} width="{{ page.width }}" height="{{ page.height }}"{% endif %}></li>
+    {% endfor %}
+  </ol>
+  {% endif %}
+  {% if theory_blocks %}
+  <section class="notes">
+    <h2>Конспект</h2>
+    {% for block in theory_blocks %}
+      <article>{% if block.title and theory_blocks|length > 1 %}<h3>{{ block.title }}</h3>{% endif %}{{ block.body|conspect_html }}</article>
+    {% endfor %}
+  </section>
+  {% endif %}
+  {% if not pages and not theory_blocks %}
+  <p class="empty">Конспект для этой темы готовится.</p>
+  {% endif %}
+  <script>
+    // Формулы рисует KaTeX; с ?pdf=1 после отрисовки сразу открывается окно
+    // «Сохранить как PDF» — так ученик получает файл, а не текстовую заготовку.
+    window.addEventListener("load", function () {
+      if (window.renderMathInElement) {
+        window.renderMathInElement(document.body, {
+          delimiters: [{ left: "\\[", right: "\\]", display: true }, { left: "\\(", right: "\\)", display: false }],
+          throwOnError: false,
+        });
+      }
+      if (new URLSearchParams(location.search).has("pdf") && document.querySelector(".print-button")) {
+        (document.fonts ? document.fonts.ready : Promise.resolve()).then(function () {
+          setTimeout(function () { window.print(); }, 300);
+        });
+      }
+    });
+  </script>
+</body>
+</html>

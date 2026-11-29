@@ -4,7 +4,8 @@ from apps.billing.gate import HasFeature
 from .visibility import can_preview_content, visible_assignments
 from rest_framework.response import Response
 
-from .models import Assignment, Lesson, TheoryBlock
+from .models import Assignment, ConspectPage, Lesson, TheoryBlock
+from .materials import published_learning_materials
 
 
 class TheoryBlockSerializer(serializers.ModelSerializer):
@@ -13,24 +14,74 @@ class TheoryBlockSerializer(serializers.ModelSerializer):
         fields = ["id", "title", "body", "order"]
 
 
+class ConspectPageSerializer(serializers.ModelSerializer):
+    image_url = serializers.SerializerMethodField()
+
+    class Meta:
+        model = ConspectPage
+        fields = ["id", "image_url", "source_key", "source_page", "order"]
+
+    def get_image_url(self, page):
+        return page.image.url if page.image else ""
+
+
 class AssignmentSerializer(serializers.ModelSerializer):
     class Meta:
         model = Assignment
         # correct_answer intentionally excluded from API output.
-        fields = ["id", "title", "statement", "exam_part", "difficulty", "max_score", "lesson"]
+        fields = [
+            "id", "title", "statement", "image_url", "image_alt", "exam_part",
+            "difficulty", "max_score", "lesson",
+        ]
 
 
 class LessonSerializer(serializers.ModelSerializer):
-    theory_blocks = TheoryBlockSerializer(many=True, read_only=True)
+    theory_blocks = serializers.SerializerMethodField()
+    conspect_pages = serializers.SerializerMethodField()
     assignments = AssignmentSerializer(many=True, read_only=True)
 
     class Meta:
         model = Lesson
-        fields = ["id", "title", "order", "node", "theory_blocks", "assignments"]
+        fields = [
+            "id", "title", "order", "node", "theory_blocks", "conspect_pages",
+            "assignments",
+        ]
+
+    def _node_materials(self, lesson):
+        cache = getattr(self, "_materials_by_node", None)
+        if cache is None:
+            cache = self._materials_by_node = {}
+        if lesson.node_id not in cache:
+            cache[lesson.node_id] = published_learning_materials(lesson.node)
+        return cache[lesson.node_id]
+
+    def get_theory_blocks(self, lesson):
+        # Методист сохраняет прежнюю возможность предпросмотра черновика; для
+        # ученика queryset содержит только опубликованные уроки.
+        if lesson.status != Lesson.Status.PUBLISHED:
+            blocks = lesson.theory_blocks.all()
+        else:
+            blocks = [
+                block for block in self._node_materials(lesson)["theory_blocks"]
+                if block.lesson_id == lesson.id
+            ]
+        return TheoryBlockSerializer(blocks, many=True).data
+
+    def get_conspect_pages(self, lesson):
+        if lesson.status != Lesson.Status.PUBLISHED:
+            pages = lesson.conspect_pages.all()
+        else:
+            pages = [
+                page for page in self._node_materials(lesson)["conspect_pages"]
+                if page.lesson_id == lesson.id
+            ]
+        return ConspectPageSerializer(pages, many=True).data
 
 
 class LessonViewSet(viewsets.ReadOnlyModelViewSet):
-    queryset = Lesson.objects.prefetch_related("theory_blocks", "assignments")
+    queryset = Lesson.objects.prefetch_related(
+        "theory_blocks", "conspect_pages", "assignments"
+    )
     serializer_class = LessonSerializer
     permission_classes = [permissions.IsAuthenticated, HasFeature]
     feature = Feature.LESSONS

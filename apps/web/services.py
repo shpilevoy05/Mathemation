@@ -11,6 +11,7 @@ from django.utils import timezone
 
 from apps.ai_mentor.models import AiHintMessage, AiHintSession
 from apps.ai_mentor.services import mentor_available
+from apps.content.materials import published_learning_materials
 from apps.content.services import published_lessons
 from apps.content.models import Assignment, Lesson, TheoryBlock
 from apps.expert_review.models import ExpertReviewRequest
@@ -678,15 +679,12 @@ def knowledge_node_context(student, node_id):
                 "created_at": item.created_at,
             }
         )
-    theory = [
-        block
-        for lesson in node.lessons.all()
-        for block in lesson.theory_blocks.all()
-    ]
+    materials = published_learning_materials(node)
     return {
         "node": node,
         "node_state": {**state, "label": NODE_STATE_LABELS[state["state"]]},
-        "theory_blocks": theory,
+        "theory_blocks": materials["theory_blocks"],
+        "conspect_pages": materials["conspect_pages"],
         "mistakes": mistakes,
     }
 
@@ -1326,6 +1324,7 @@ def _make_current(point):
 
 def lesson_context(student, node_id, attempt_context=Attempt.Context.LESSON):
     node = get_object_or_404(KnowledgeNode, pk=node_id)
+    materials = published_learning_materials(node)
     # Черновики методиста ученику не показываем; ссылка на плеер собирается
     # моделью, потому что для Kinescope достаточно идентификатора ролика.
     video_lessons = list(
@@ -1369,7 +1368,8 @@ def lesson_context(student, node_id, attempt_context=Attempt.Context.LESSON):
     return {
         "node": node,
         "video_lessons": video_lessons,
-        "theory_blocks": TheoryBlock.objects.filter(lesson__node=node, lesson__status=Lesson.Status.PUBLISHED).select_related("lesson"),
+        "theory_blocks": materials["theory_blocks"],
+        "conspect_pages": materials["conspect_pages"],
         "tasks": tasks,
         "attempt_context": attempt_context,
         "mentor_enabled": mentor_available(attempt_context),

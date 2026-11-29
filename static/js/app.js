@@ -5,6 +5,75 @@
     return document.cookie.split(";").map(v => v.trim()).find(v => v.startsWith(name + "="))?.slice(name.length + 1) || "";
   }
 
+  // Формулы пишутся в LaTeX: \( … \) внутри строки, \[ … \] отдельной строкой.
+  // KaTeX лежит в static/vendor/katex и грузится только там, где на странице
+  // есть формула. Если он не загрузился, остаётся читаемый исходный текст.
+  const MATH_PATTERN = /\\\(|\\\[/;
+  let mathLoader = null;
+  function loadMath() {
+    if (mathLoader) return mathLoader;
+    const meta = document.querySelector('meta[name="math-assets"]');
+    if (!meta) return Promise.reject(new Error("math assets are not linked"));
+    const css = document.createElement("link");
+    css.rel = "stylesheet";
+    css.href = meta.dataset.css;
+    document.head.append(css);
+    const script = src => new Promise((resolve, reject) => {
+      const tag = document.createElement("script");
+      tag.src = src;
+      tag.onload = resolve;
+      tag.onerror = reject;
+      document.head.append(tag);
+    });
+    mathLoader = script(meta.dataset.js).then(() => script(meta.dataset.auto));
+    return mathLoader;
+  }
+  function renderMath(root) {
+    if (!root || !MATH_PATTERN.test(root.textContent || "")) return;
+    loadMath().then(() => window.renderMathInElement(root, {
+      delimiters: [
+        { left: "\\[", right: "\\]", display: true },
+        { left: "\\(", right: "\\)", display: false },
+      ],
+      throwOnError: false,
+      ignoredClasses: ["no-math"],
+    })).catch(() => {});
+  }
+  // Задачи арены, ответы наставника и разборы приходят из API уже после
+  // загрузки страницы: формулы в них отрисовываются по мере вставки.
+  const pendingMath = new Set();
+  let mathFrame = 0;
+  function queueMath(node) {
+    const element = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
+    if (!element) return;
+    pendingMath.add(element);
+    if (mathFrame) return;
+    mathFrame = requestAnimationFrame(() => {
+      mathFrame = 0;
+      const roots = [...pendingMath].filter(el => el.isConnected);
+      pendingMath.clear();
+      roots.filter(el => !roots.some(other => other !== el && other.contains(el))).forEach(renderMath);
+    });
+  }
+  renderMath(document.body);
+  // Студия: живой предпросмотр условия с формулами под полем ввода.
+  document.querySelectorAll("[data-math-preview]").forEach(preview => {
+    const source = document.getElementById(preview.dataset.mathPreview);
+    const output = preview.querySelector("[data-math-preview-output]");
+    if (!source || !output) return;
+    let timer = 0;
+    const update = () => {
+      output.textContent = source.value;
+      renderMath(output);
+    };
+    source.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(update, 250); });
+    update();
+  });
+  new MutationObserver(records => records.forEach(record => {
+    if (record.type === "characterData") queueMath(record.target);
+    else record.addedNodes.forEach(queueMath);
+  })).observe(document.body, { childList: true, subtree: true, characterData: true });
+
 
   function renderProgress(task, progress) {
     if (!Array.isArray(progress) || !progress.length) return;

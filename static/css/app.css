@@ -1983,3 +1983,50 @@ button.demo-bar-link { min-height: 0; }
 .backlog-note.is-warn { color: var(--warm-ink); background: var(--warm-tint); }
 .backlog-note.is-good { color: var(--track-success); background: var(--success-tint); }
 .backlog-note a { font-weight: 700; }
+
+/* Формулы KaTeX: шрифт KaTeX чуть мельче текста Onest, поэтому подравнен;
+   длинная выключная формула прокручивается сама, а не растягивает страницу. */
+.katex { font-size: 1.08em; }
+.katex-display { overflow-x: auto; overflow-y: hidden; margin: .5rem 0; padding-block: .15rem; }
+
+/* Конспект методиста: слайды его PDF одной лентой. Рамка отделяет белый слайд
+   от карточки в тёмных темах; крупный просмотр — по нажатию, в новой вкладке. */
+.conspect-pages { display: grid; gap: var(--space-3-5); margin: var(--space-3-5) 0 0; padding: 0; list-style: none; }
+.conspect-page { display: block; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-sm); background: #fff; }
+.conspect-page img { display: block; width: 100%; height: auto; }
+.conspect-page:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+/* Картинка к условию задачи (загружена методистом). */
+.task-figure img { display: block; width: 100%; height: auto; border-radius: var(--radius-sm); background: #fff; }
+
+/* Студия: предпросмотр условия с формулами. */
+.formula-preview { padding: var(--space-3) var(--space-3-5); border: 1px dashed var(--line); border-radius: var(--radius-sm); background: var(--card-2); }
+.formula-preview .statement { margin: var(--space-2) 0 0; white-space: pre-line; overflow-x: auto; }
+.formula-preview code { font-size: .92em; }
+.studio-task-image { max-width: 360px; }
+.studio-task-image figcaption { margin-top: var(--space-1); font-size: var(--fs-xs); }
+
+/* Текст конспекта: абзацы и списки вместо сырых переносов строк. */
+.conspect-text p { margin: 0 0 var(--space-2-5, .6rem); }
+.conspect-text p:last-child { margin-bottom: 0; }
+.conspect-text ul, .conspect-text ol { margin: 0 0 var(--space-2-5, .6rem); padding-left: 1.3rem; }
+.conspect-text li + li { margin-top: .25rem; }
+.summary-card .conspect-pages + .theory-summary { margin-top: var(--space-4); }
+
+/* Демо: бесплатные уроки по демоверсии ЕГЭ. */
+.demo-lessons { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: var(--space-3-5); margin: 0; padding: 0; list-style: none; }
+.demo-lesson-card { display: flex; align-items: center; gap: var(--space-3-5); height: 100%; padding: var(--space-4) var(--space-4-5); color: inherit; text-decoration: none; transition: border-color .15s, transform .15s; }
+.demo-lesson-card:hover { border-color: var(--primary); transform: translateY(-1px); }
+.demo-lesson-card:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.demo-lesson-number { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: var(--radius-sm); color: var(--primary); background: var(--primary-soft); font-size: var(--fs-lg, 1.15rem); font-weight: 800; }
+.demo-lesson-copy { display: grid; gap: 2px; min-width: 0; }
+.demo-lesson-copy small { color: var(--muted); font-size: var(--fs-xs); font-weight: 700; }
+.demo-lesson-copy .muted { font-size: var(--fs-sm); }
+.demo-lesson .lesson-stage { margin-top: var(--space-5); }
+.demo-lesson-figure { max-width: 100%; }
+.demo-lesson-figure img { width: auto; max-width: 100%; }
+.demo-lesson-form input { flex: 1 1 auto; }
+.demo-lesson-locked .button { margin-top: var(--space-2-5); }
+.demo-lesson-nav { justify-content: space-between; margin-top: var(--space-5); }
+.demo-lessons-entry { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3-5); }
+.demo-lessons-part { margin: var(--space-5) 0 var(--space-3); font-size: var(--fs-lg, 1.15rem); }

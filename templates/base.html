@@ -17,6 +17,8 @@
   {% comment %}demo.js идёт раньше app.js: он должен перехватить запись и окна до того, как кабинет их запустит.{% endcomment %}
   {% if demo.active %}<script src="{% asset 'js/demo.js' %}" defer></script>{% endif %}
   <script src="{% asset 'js/app.js' %}" defer></script>
+  {% comment %}KaTeX грузится лениво из app.js и только на страницах, где есть формулы \( … \) или \[ … \].{% endcomment %}
+  <meta name="math-assets" data-css="{% asset 'vendor/katex/katex.min.css' %}" data-js="{% asset 'vendor/katex/katex.min.js' %}" data-auto="{% asset 'vendor/katex/contrib/auto-render.min.js' %}">
   {% block extra_head %}{% endblock %}
 </head>
 <body{% if not show_chrome or hide_nav %} class="no-rail"{% endif %}>

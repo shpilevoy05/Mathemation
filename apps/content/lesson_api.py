@@ -1,9 +1,8 @@
-"""Этапы занятия и конспект для скачивания."""
+"""Этапы занятия и конспект для печати."""
 
 from django.contrib.auth.decorators import login_required
-from django.http import Http404, HttpResponse
-from django.shortcuts import get_object_or_404
-from django.utils.text import slugify
+from django.http import Http404
+from django.shortcuts import get_object_or_404, render
 from rest_framework import permissions, views
 from rest_framework.response import Response
 
@@ -14,14 +13,25 @@ from apps.knowledge.models import KnowledgeNode
 
 from .lessons import (
     lesson_stages,
-    lesson_summary_text,
     mark_material_viewed,
     mark_summary_downloaded,
 )
+from .materials import published_learning_materials
+
+
+def _page_payload(page) -> dict:
+    return {
+        "id": page.id,
+        "image_url": page.image.url if page.image else "",
+        "source_key": page.source_key,
+        "source_page": page.source_page,
+        "order": page.order,
+    }
 
 
 def _stage_payload(student, node) -> dict:
     stages = lesson_stages(student, node)
+    materials = published_learning_materials(node)
     return {
         "node_id": node.id,
         "stages": [
@@ -29,6 +39,18 @@ def _stage_payload(student, node) -> dict:
             for stage in stages
         ],
         "is_complete": all(stage["is_done"] for stage in stages),
+        "theory_blocks": [
+            {
+                "id": block.id,
+                "title": block.title,
+                "body": block.body,
+                "order": block.order,
+            }
+            for block in materials["theory_blocks"]
+        ],
+        "conspect_pages": [
+            _page_payload(page) for page in materials["conspect_pages"]
+        ],
     }
 
 
@@ -53,8 +75,10 @@ class LessonStageView(views.APIView):
 @login_required
 @require_feature(Feature.LESSONS)
 def lesson_summary(request, node_id: int):
-    """Конспект занятия файлом.
+    """Конспект занятия для печати: слайды методиста и текст конспекта.
 
+    Файл .md убран по решению продукта. PDF ученик получает через «Сохранить
+    как PDF» в браузере: с ?pdf=1 окно сохранения открывается само.
     Доступ только ученику: конспект — часть оплаченного продукта, и раздавать
     его анонимно нельзя.
     """
@@ -62,10 +86,11 @@ def lesson_summary(request, node_id: int):
     if student is None:
         raise Http404
     node = get_object_or_404(KnowledgeNode, pk=node_id)
-    mark_summary_downloaded(student, node)
-    filename = f"konspekt-{slugify(node.code or node.title) or node.id}.md"
-    response = HttpResponse(
-        lesson_summary_text(node), content_type="text/markdown; charset=utf-8"
-    )
-    response["Content-Disposition"] = f'attachment; filename="{filename}"'
-    return response
+    materials = published_learning_materials(node)
+    if materials["conspect_pages"] or materials["theory_blocks"]:
+        mark_summary_downloaded(student, node)
+    return render(request, "lesson_print.html", {
+        "node": node,
+        "pages": materials["conspect_pages"],
+        "theory_blocks": materials["theory_blocks"],
+    })

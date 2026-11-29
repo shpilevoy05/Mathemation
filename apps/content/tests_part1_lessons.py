@@ -1,3 +1,4 @@
+import re
 from dataclasses import replace
 from io import StringIO
 from pathlib import Path
@@ -546,7 +547,13 @@ class Part1LessonLoaderTests(TestCase):
                         spec.body.lower(),
                         r"\b(?:pdf|ключ|стр\.?|страниц[а-я]*)\s*\d+",
                     )
-                    self.assertNotRegex(spec.body, r"\\[A-Za-z]+|\$\$?")
+                    # Формулы — LaTeX только внутри \( … \) или \[ … \]
+                    # (решение 2026-11-29); «$» и команды вне формул запрещены.
+                    self.assertNotIn("$", spec.body)
+                    self.assertNotIn("`", spec.body)
+                    self.assertEqual(spec.body.count("\\("), spec.body.count("\\)"))
+                    outside = re.sub(r"\\\(.*?\\\)|\\\[.*?\\\]", "", spec.body, flags=re.DOTALL)
+                    self.assertNotRegex(outside, r"\\[A-Za-z]+")
                     self.assertNotRegex(spec.body, r"<[A-Za-z!/][^>]*>")
                     self.assertNotRegex(spec.body, r"!\[[^\]]*\]\([^)]*\)")
                     for source_key, pages in spec.sources:

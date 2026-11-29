@@ -12,7 +12,8 @@ from apps.knowledge.models import KnowledgeDependency
 
 
 ASSIGNMENT_VERSION_FIELDS = (
-    "statement", "correct_answer", "reference_solution", "max_score", "difficulty"
+    "statement", "image", "image_alt", "correct_answer", "reference_solution",
+    "max_score", "difficulty",
 )
 
 

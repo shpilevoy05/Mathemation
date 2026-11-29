@@ -180,19 +180,22 @@ class DueReviewsView(views.APIView):
         student = get_student(request)
         from .services import daily_backlog
 
-        return Response([
-            {
-                "id": r.id,
-                "due_date": r.due_date,
-                "interval_days": r.interval_days,
-                "assignment_id": r.assignment_id or r.backlog_item.assignment_id,
-                "assignment": (r.assignment or r.backlog_item.assignment).title,
-                "statement": (r.assignment or r.backlog_item.assignment).statement,
-                "figure": (r.assignment or r.backlog_item.assignment).figure,
-                "node": r.backlog_item.node.title,
-            }
-            for r in daily_backlog(student)["today"]
-        ])
+        payload = []
+        for review in daily_backlog(student)["today"]:
+            assignment = review.assignment or review.backlog_item.assignment
+            payload.append({
+                "id": review.id,
+                "due_date": review.due_date,
+                "interval_days": review.interval_days,
+                "assignment_id": assignment.id,
+                "assignment": assignment.title,
+                "statement": assignment.statement,
+                "image_url": assignment.image_url,
+                "image_alt": assignment.image_alt,
+                "figure": assignment.figure,
+                "node": review.backlog_item.node.title,
+            })
+        return Response(payload)
 
 
 class CompleteReviewView(views.APIView):

@@ -1,7 +1,53 @@
+from pathlib import Path
+
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils.functional import cached_property
 from django.utils.safestring import mark_safe
+
+
+ASSIGNMENT_IMAGE_MAX_BYTES = 2 * 1024 * 1024
+ASSIGNMENT_IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp"}
+
+
+def validate_assignment_image(image) -> None:
+    """Reject unsafe or mislabeled task images without requiring Pillow."""
+    if not image:
+        return
+    suffix = Path(image.name or "").suffix.lower()
+    if suffix not in ASSIGNMENT_IMAGE_EXTENSIONS:
+        raise ValidationError(
+            "Допустимы только изображения PNG, JPEG и WEBP."
+        )
+    if image.size > ASSIGNMENT_IMAGE_MAX_BYTES:
+        raise ValidationError("Размер изображения не должен превышать 2 МБ.")
+
+    try:
+        original_position = image.tell()
+    except (AttributeError, OSError, ValueError):
+        original_position = 0
+    try:
+        image.open("rb")
+        header = image.read(12)
+    except (OSError, ValueError) as error:
+        raise ValidationError("Не удалось прочитать файл изображения.") from error
+    finally:
+        try:
+            image.seek(original_position)
+        except (AttributeError, OSError, ValueError):
+            pass
+
+    is_png = header.startswith(b"\x89PNG\r\n\x1a\n")
+    is_jpeg = header.startswith(b"\xff\xd8\xff")
+    is_webp = (
+        len(header) >= 12
+        and header[:4] == b"RIFF"
+        and header[8:12] == b"WEBP"
+    )
+    if not (is_png or is_jpeg or is_webp):
+        raise ValidationError(
+            "Содержимое файла не соответствует изображению PNG, JPEG или WEBP."
+        )
 
 
 class Lesson(models.Model):
@@ -72,6 +118,41 @@ class TheoryBlock(models.Model):
         ordering = ["order"]
 
 
+class ConspectPage(models.Model):
+    """A source PDF page selected by the methodist for one lesson."""
+
+    lesson = models.ForeignKey(
+        Lesson,
+        on_delete=models.CASCADE,
+        related_name="conspect_pages",
+        verbose_name="Урок",
+    )
+    image = models.FileField(upload_to="conspects/", verbose_name="Изображение страницы")
+    source_key = models.CharField(max_length=4, verbose_name="Ключ источника")
+    source_page = models.PositiveSmallIntegerField(verbose_name="Страница источника")
+    order = models.PositiveSmallIntegerField(verbose_name="Порядок")
+    # Размер в пикселях: страница урока резервирует место под слайд до его
+    # загрузки. Заполняет load_conspect_pages из заголовка WebP.
+    width = models.PositiveSmallIntegerField(null=True, blank=True, verbose_name="Ширина, px")
+    height = models.PositiveSmallIntegerField(null=True, blank=True, verbose_name="Высота, px")
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="Создано")
+    updated_at = models.DateTimeField(auto_now=True, verbose_name="Обновлено")
+
+    class Meta:
+        ordering = ["order", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["lesson", "source_key", "source_page"],
+                name="uniq_lesson_conspect_source_page",
+            )
+        ]
+        verbose_name = "страница конспекта"
+        verbose_name_plural = "Страницы конспекта"
+
+    def __str__(self):
+        return f"{self.source_key}, стр. {self.source_page}"
+
+
 class Assignment(models.Model):
     class Part(models.IntegerChoices):
         PART1 = 1  # short answer, auto-checked
@@ -90,6 +171,16 @@ class Assignment(models.Model):
     )
     title = models.CharField(max_length=200)
     statement = models.TextField()
+    image = models.FileField(
+        upload_to="task_images/",
+        blank=True,
+        verbose_name="Картинка к условию",
+    )
+    image_alt = models.CharField(
+        max_length=300,
+        blank=True,
+        verbose_name="Описание картинки для незрячих",
+    )
     # Canonical short answer for part 1 auto-check; empty for part 2.
     correct_answer = models.CharField(max_length=200, blank=True)
     # Чем является ответ. Для тригонометрии это множество или семейства корней,
@@ -128,6 +219,10 @@ class Assignment(models.Model):
     def __str__(self):
         return self.title
 
+    @property
+    def image_url(self) -> str:
+        return self.image.url if self.image else ""
+
     @cached_property
     def figure_svg(self):
         """Safe inline SVG for the validated figure specification."""
@@ -146,14 +241,23 @@ class Assignment(models.Model):
         from .answers import AnswerParseError, canonical_answer
 
         super().clean()
-        if self.answer_type not in (
+        errors = {}
+        if self.image:
+            try:
+                validate_assignment_image(self.image)
+            except ValidationError as error:
+                errors["image"] = error.messages
+            if not self.image_alt.strip():
+                errors["image_alt"] = "Добавьте описание картинки для незрячих."
+        if self.answer_type in (
             self.AnswerType.ROOT_SET, self.AnswerType.ROOT_FAMILIES
         ):
-            return
-        try:
-            canonical_answer(self.answer_spec or {})
-        except AnswerParseError as error:
-            raise ValidationError({"answer_spec": str(error)}) from error
+            try:
+                canonical_answer(self.answer_spec or {})
+            except AnswerParseError as error:
+                errors["answer_spec"] = str(error)
+        if errors:
+            raise ValidationError(errors)
 
     def check_answer(self, answer: str) -> bool | None:
         """Проверить ответ. `None` — «не разобрал», а не «неверно».
@@ -423,6 +527,8 @@ class AssignmentVersion(models.Model):
     )
     number = models.PositiveSmallIntegerField()
     statement = models.TextField()
+    image = models.FileField(upload_to="task_images/", blank=True)
+    image_alt = models.CharField(max_length=300, blank=True)
     correct_answer = models.CharField(max_length=200, blank=True)
     reference_solution = models.TextField(blank=True)
     max_score = models.PositiveSmallIntegerField(default=1)

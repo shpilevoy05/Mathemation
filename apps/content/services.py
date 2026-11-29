@@ -58,6 +58,8 @@ def current_version(assignment) -> AssignmentVersion:
     return AssignmentVersion.objects.create(
         assignment=assignment, number=1,
         statement=assignment.statement, correct_answer=assignment.correct_answer,
+        image=assignment.image.name if assignment.image else "",
+        image_alt=assignment.image_alt,
         reference_solution=assignment.reference_solution,
         max_score=assignment.max_score, difficulty=assignment.difficulty,
         change_note="Первая версия",
@@ -73,8 +75,16 @@ def publish_assignment_version(assignment, *, change_note: str = "",
     в версиях.
     """
     previous = current_version(assignment)
+    image = changes.get("image", previous.image)
+    if image and hasattr(image, "read") and not getattr(image, "_committed", False):
+        assignment.image.save(image.name, image, save=False)
+        image = assignment.image.name
+    else:
+        image = getattr(image, "name", image) or ""
     fields = {
         "statement": changes.get("statement", previous.statement),
+        "image": image,
+        "image_alt": changes.get("image_alt", previous.image_alt),
         "correct_answer": changes.get("correct_answer", previous.correct_answer),
         "reference_solution": changes.get("reference_solution", previous.reference_solution),
         "max_score": changes.get("max_score", previous.max_score),

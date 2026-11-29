@@ -123,3 +123,17 @@ class ContentSourceTests(TestCase):
         )
         self.assertIsNone(fetch_source(student_rubric, date.today()))
         self.assertEqual(fetch_source(parent_rubric, date.today()).reference_text, "Как поддерживать ребёнка")
+
+    def test_assignment_statement_reaches_telegram_without_latex(self):
+        task = self.assignment(
+            "Формула",
+            statement="Найдите значение выражения " + chr(92) + "(" + chr(92) + "dfrac{(7"
+            + chr(92) + "sqrt{3})^{2}}{5}" + chr(92) + ").",
+        )
+        SocialTaskPermission.objects.create(assignment=task)
+
+        material = fetch_source(self.rubric(Rubric.SourceKind.ASSIGNMENT_OF_DAY), date.today())
+
+        self.assertEqual(material.facts["statement"], "Найдите значение выражения (7√3)²/5.")
+        self.assertIn("(7√3)²/5", material.reference_text)
+        self.assertNotIn(chr(92), material.reference_text)

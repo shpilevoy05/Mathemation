@@ -1,5 +1,8 @@
 """Занятие как три этапа: материал, задачи, отработка."""
-from django.test import TestCase
+from tempfile import TemporaryDirectory
+
+from django.core.files.base import ContentFile
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from apps.knowledge.tests import make_node, make_student
@@ -7,8 +10,8 @@ from apps.practice.models import Attempt
 from apps.practice.services import submit_attempt
 from apps.practice.tests import make_assignment
 
-from .lessons import lesson_stages, lesson_summary_text, mark_material_viewed
-from .models import Lesson, TheoryBlock
+from .lessons import get_progress, lesson_stages, mark_material_viewed
+from .models import ConspectPage, Lesson, TheoryBlock
 
 
 class LessonStageTests(TestCase):
@@ -94,22 +97,67 @@ class LessonSummaryTests(TestCase):
         lesson = Lesson.objects.create(
             node=self.node, title="Урок", status=Lesson.Status.PUBLISHED
         )
+        self.lesson = lesson
         TheoryBlock.objects.create(lesson=lesson, title="Приём", body="Раздели случаи.")
         make_assignment(self.node, answer="7")
         self.client.force_login(self.student.user)
+        media = TemporaryDirectory()
+        self.addCleanup(media.cleanup)
+        media_override = override_settings(MEDIA_ROOT=media.name)
+        media_override.enable()
+        self.addCleanup(media_override.disable)
 
-    def test_summary_downloads_as_a_file(self):
-        response = self.client.get(reverse("lesson-summary", args=[self.node.id]))
+    def add_page(self, order, width=1536, height=864):
+        page = ConspectPage(
+            lesson=self.lesson, source_key="03", source_page=order, order=order,
+            width=width, height=height,
+        )
+        page.image.save(f"p{order:03}.webp", ContentFile(b"RIFF\x04\x00\x00\x00WEBP"), save=False)
+        page.save()
+        return page
+
+    def test_summary_is_a_print_page_of_slides_and_text(self):
+        first = self.add_page(1)
+        self.add_page(2, width=952, height=1347)
+
+        response = self.client.get(reverse("lesson-summary", args=[self.node.id]) + "?pdf=1")
 
         self.assertEqual(response.status_code, 200)
-        self.assertIn("attachment;", response["Content-Disposition"])
-        self.assertIn("Приём", response.content.decode())
+        self.assertNotIn("Content-Disposition", response)
+        self.assertTemplateUsed(response, "lesson_print.html")
+        html = response.content.decode()
+        self.assertIn(first.image.url, html)
+        self.assertIn('width="952" height="1347"', html)
+        self.assertIn("Сохранить в PDF или распечатать", html)
+        self.assertIn("<p>Раздели случаи.</p>", html)
+        self.assertIn("katex.min.js", html)
+        self.assertIsNotNone(get_progress(self.student, self.node).summary_downloaded_at)
 
-    def test_summary_contains_theory_and_tasks(self):
-        text = lesson_summary_text(self.node)
+    def test_summary_without_slides_prints_the_text_conspect(self):
+        response = self.client.get(reverse("lesson-summary", args=[self.node.id]))
 
-        self.assertIn("## Приём", text)
-        self.assertIn("## Задачи занятия", text)
+        html = response.content.decode()
+        self.assertIn("<p>Раздели случаи.</p>", html)
+        self.assertNotIn('class="slides"', html)
+        self.assertIsNotNone(get_progress(self.student, self.node).summary_downloaded_at)
+
+    def test_summary_without_any_conspect_says_it_is_coming(self):
+        TheoryBlock.objects.filter(lesson=self.lesson).delete()
+
+        response = self.client.get(reverse("lesson-summary", args=[self.node.id]))
+
+        html = response.content.decode()
+        self.assertIn("Конспект для этой темы готовится", html)
+        self.assertNotIn("Сохранить в PDF или распечатать", html)
+        self.assertIsNone(get_progress(self.student, self.node).summary_downloaded_at)
+
+    def test_draft_lesson_slides_are_not_printed(self):
+        page = self.add_page(1)
+        Lesson.objects.filter(pk=self.lesson.pk).update(status=Lesson.Status.DRAFT)
+
+        response = self.client.get(reverse("lesson-summary", args=[self.node.id]))
+
+        self.assertNotIn(page.image.url, response.content.decode())
 
     def test_summary_is_closed_for_non_students(self):
         from apps.accounts.models import User

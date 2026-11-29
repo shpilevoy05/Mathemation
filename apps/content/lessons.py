@@ -10,7 +10,7 @@ from __future__ import annotations
 from django.utils import timezone
 
 from .models import LessonProgress, TheoryBlock
-from .visibility import visible_assignments, visible_theory
+from .visibility import visible_assignments
 
 STAGE_MATERIAL = "material"
 STAGE_TASKS = "tasks"
@@ -86,7 +86,13 @@ def lesson_stages(student, node) -> list[dict]:
     progress = get_progress(student, node)
     tasks = task_stats(student, node)
     review = review_stats(student, node)
-    has_theory = visible_theory().filter(lesson__node=node).exists()
+    from .materials import published_learning_materials
+
+    materials = published_learning_materials(node)
+    if materials["conspect_pages"] or materials["theory_blocks"]:
+        conspect_detail = "Конспект можно скачать в PDF"
+    else:
+        conspect_detail = "Конспект готовится"
 
     stages = [
         {
@@ -94,7 +100,7 @@ def lesson_stages(student, node) -> list[dict]:
             "title": "Материал",
             "caption": "Видео и конспект",
             "is_done": progress.material_viewed_at is not None,
-            "detail": "Конспект доступен для скачивания" if has_theory else "Конспект готовится",
+            "detail": conspect_detail,
         },
         {
             "key": STAGE_TASKS,
@@ -123,32 +129,3 @@ def lesson_stages(student, node) -> list[dict]:
     if not current_assigned:
         stages[-1]["is_current"] = True
     return stages
-
-
-def lesson_summary_text(node) -> str:
-    """Конспект занятия обычным текстом — его скачивают и печатают.
-
-    Markdown, а не PDF: файл читается где угодно, не тянет зависимостей и
-    остаётся редактируемым, если ученик ведёт свой конспект.
-    """
-    lines = [f"# {node.title}", ""]
-    if node.ege_task_numbers:
-        numbers = ", ".join(str(number) for number in node.ege_task_numbers)
-        lines += [f"Задания ЕГЭ: {numbers}", ""]
-    blocks = visible_theory().filter(lesson__node=node).select_related("lesson").order_by(
-        "lesson__order", "order"
-    )
-    for block in blocks:
-        lines += [f"## {block.title}", "", block.body.strip(), ""]
-    if not blocks:
-        lines += ["Конспект для этой темы ещё готовится.", ""]
-
-    from apps.content.models import Assignment
-
-    assignments = visible_assignments().filter(skill_tags__node=node).distinct()
-    if assignments:
-        lines += ["## Задачи занятия", ""]
-        for index, assignment in enumerate(assignments, start=1):
-            lines += [f"{index}. {assignment.title}", f"   {assignment.statement.strip()}", ""]
-    lines += ["---", "Матемация · конспект занятия"]
-    return "\n".join(lines)
