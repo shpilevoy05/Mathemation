@@ -3,7 +3,7 @@
 {% block av_body %}
 {% comment %}
 Вариант B — для родителя: главный артефакт — еженедельный отчёт крупным
-«бумажным» документом; за ним — настоящий разбор методиста.
+«бумажным» документом; за ним — разбор задания 12 от преподавателя.
 {% endcomment %}
 <section class="av-hero" aria-labelledby="av-title">
   <div class="wrap av-hero-split">
@@ -12,8 +12,8 @@
       <h1 id="av-title" class="av-h1">Каждый понедельник понятно, успевает ли ребёнок к&nbsp;ЕГЭ</h1>
       <p class="av-lead">Матемация ведёт подготовку к профильной математике по плану на ваши часы, а вам раз в неделю присылает одно предложение о главном.</p>
       <div class="av-cta">
-        <a class="av-btn av-btn-lg av-btn-dark" href="{{ demo_urls.parent }}">Посмотреть отчёт родителю</a>
-        <a class="av-btn av-btn-lg av-btn-line" href="{{ demo_urls.student }}">Кабинет ученика</a>
+        <a data-goal="cta_demo_parent" class="av-btn av-btn-lg av-btn-dark" href="{{ demo_urls.parent }}">Посмотреть отчёт родителю</a>
+        <a data-goal="cta_demo" class="av-btn av-btn-lg av-btn-line" href="{{ demo_urls.student }}">Кабинет ученика</a>
       </div>
       <ul class="av-checks">
         <li><svg class="ico" aria-hidden="true"><use href="#i-check"></use></svg>Без регистрации, на примере ученицы Ани</li>
@@ -21,7 +21,7 @@
       </ul>
     </div>
     <div class="av-doc-wrap">
-      <img class="av-doc-scan" src="{% static 'img/landing/methodist-task12.webp' %}" width="690" height="480" alt="Рукописный разбор методиста: производная и наименьшее значение функции, ответ −83">
+      <img class="av-doc-scan" src="{% static 'img/landing/teacher-task12.webp' %}" width="1280" height="720" alt="Разбор задания 12 от преподавателя: производная, знаки производной на отрезке и наименьшее значение функции, ответ −83">
       <article class="av-doc" aria-label="Пример отчёта родителю">
         <header class="av-doc-h">
           <span class="ava" aria-hidden="true">А</span>

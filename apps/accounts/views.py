@@ -18,6 +18,8 @@ from .forms import (
     AccountSettingsForm, CanonicalAuthenticationForm, InviteRegistrationForm,
     OpenSignupForm, ParentInviteAcceptanceForm, TwoFactorCodeForm,
 )
+from apps.marketing.services import record_signup
+
 from .models import Invite, User
 from .services import (
     accept_invite,
@@ -356,6 +358,8 @@ def signup(request):
             else:
                 signup_guard.register_success(ip)
                 login(request, user)
+                # После login: он меняет сессию, а цель Метрики живёт в ней.
+                record_signup(user, request)
                 if next_url and url_has_allowed_host_and_scheme(
                     next_url,
                     allowed_hosts={request.get_host()},

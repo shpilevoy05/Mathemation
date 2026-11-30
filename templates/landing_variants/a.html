@@ -11,8 +11,8 @@
     <h1 id="av-title" class="av-h1">До экзамена {{ exam_countdown.phrase|default:"восемь месяцев" }}. Мы&nbsp;расписали их по&nbsp;часам</h1>
     <p class="av-lead">Диагностика навыков, план под ваши часы и&nbsp;прогноз балла каждую неделю — ученику и&nbsp;родителю.</p>
     <div class="av-cta av-center-row">
-      <a class="av-btn av-btn-lg av-btn-dark" href="{{ demo_urls.student }}">Открыть демо без регистрации</a>
-      <a class="av-btn av-btn-lg av-btn-line" href="{% url 'demo_lessons' %}">Разбор демоверсии</a>
+      <a data-goal="cta_demo" class="av-btn av-btn-lg av-btn-dark" href="{{ demo_urls.student }}">Открыть демо без регистрации</a>
+      <a data-goal="cta_lessons" class="av-btn av-btn-lg av-btn-line" href="{% url 'demo_lessons' %}">Разбор демоверсии</a>
     </div>
   </div>
   <div class="wrap">

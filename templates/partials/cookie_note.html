@@ -1,0 +1,7 @@
+{% if metrika_counter_id and not metrika_goal %}
+{# Плашка про cookie и Метрику. Скрыта до проверки в metrika.js: закрытая однажды больше не показывается. Текст согласовать с юристом. #}
+<div class="cookie-note" id="cookie-note" role="region" aria-label="Cookie" hidden>
+  <p>Сайт использует cookie и Яндекс Метрику, чтобы считать посещения. Подробнее — в&nbsp;<a href="{% url 'legal_privacy' %}">политике конфиденциальности</a>.</p>
+  <button type="button" class="button">Понятно</button>
+</div>
+{% endif %}

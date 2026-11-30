@@ -19,7 +19,7 @@
     {"@type": "Question", "name": "У нас уже есть репетитор. Зачем ещё что-то?", "acceptedAnswer": {"@type": "Answer", "text": "Репетитор увидит карту навыков и не будет тратить урок на поиск слабых мест, а между уроками ученик занимается по плану."}},
     {"@type": "Question", "name": "Есть ли вторая часть?", "acceptedAnswer": {"@type": "Answer", "text": "Да. Решения второй части фотографируются и проверяются экспертом по критериям ЕГЭ."}},
     {"@type": "Question", "name": "Прогноз — это гарантия балла?", "acceptedAnswer": {"@type": "Answer", "text": "Нет. Это оценка при текущем темпе по ответам самого ученика, интервалом. Чем больше решено, тем она точнее."}},
-    {"@type": "Question", "name": "Как понять, подходит ли нам?", "acceptedAnswer": {"@type": "Answer", "text": "Откройте демо: кабинет ученицы Ани и отчёт её мамы, без регистрации. Там же — разбор демоверсии ЕГЭ от методиста."}},
+    {"@type": "Question", "name": "Как понять, подходит ли нам?", "acceptedAnswer": {"@type": "Answer", "text": "Откройте демо: кабинет ученицы Ани и отчёт её мамы, без регистрации. Там же — разбор демоверсии ЕГЭ от преподавателя."}},
     {"@type": "Question", "name": "Сколько стоит и как отменить?", "acceptedAnswer": {"@type": "Answer", "text": "Цены — на странице тарифов. Отменить подписку можно в настройках."}}
   ]}
   </script>
@@ -30,7 +30,7 @@
 Направление (unslop by @heydamir, CC BY 4.0): тетрадь в клетку и красная ручка
 проверяющего. Индиго — единственный акцент интерфейса; ручка (--pen) — только
 пометка на главном. Яркие моменты: траектория на клетчатом листе и настоящий
-рукописный разбор методиста из ролика демоверсии.
+разбор демоверсии преподавателем.
 {% endcomment %}
 <div class="lp">
 <a class="skip" href="#lp-main">К содержанию</a>
@@ -41,13 +41,13 @@
       <a href="#how">Как это работает</a><a href="#faq">Вопросы</a><a href="{{ pricing_url|default:'/pricing/' }}">Тарифы</a>
     </nav>
     <a class="nav-login" href="{{ login_url }}">Войти</a>
-    <a class="btn btn-sm btn-primary" href="{{ demo_urls.student }}">Открыть демо</a>
+    <a data-goal="cta_demo" class="btn btn-sm btn-primary" href="{{ demo_urls.student }}">Открыть демо</a>
     <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="lp-menu" aria-label="Меню"><span></span><span></span></button>
   </div>
 </header>
 <div class="menu" id="lp-menu" hidden>
   <a href="#how">Как это работает</a><a href="#faq">Вопросы</a><a href="{{ pricing_url|default:'/pricing/' }}">Тарифы</a><a href="{{ login_url }}">Войти</a>
-  <a class="btn btn-lg btn-primary" href="{{ demo_urls.student }}">Открыть демо</a>
+  <a data-goal="cta_demo" class="btn btn-lg btn-primary" href="{{ demo_urls.student }}">Открыть демо</a>
 </div>
 
 <div id="lp-main">
@@ -57,8 +57,8 @@
       <h1 id="lp-title" class="hero-title">До экзамена {{ exam_countdown.phrase|default:"восемь месяцев" }}. Мы&nbsp;расписали их по&nbsp;часам</h1>
       <p class="hero-sub">Матемация проверяет навыки профильной математики, строит план под ваши часы до&nbsp;дня ЕГЭ и&nbsp;каждую неделю показывает родителю, успевает ли ученик к&nbsp;цели.</p>
       <div class="hero-cta">
-        <a class="btn btn-lg btn-primary" href="{{ demo_urls.student }}">Открыть демо без регистрации</a>
-        <a class="hero-link" href="{% url 'demo_lessons' %}">Разбор демоверсии ЕГЭ <span aria-hidden="true">→</span></a>
+        <a data-goal="cta_demo" class="btn btn-lg btn-primary" href="{{ demo_urls.student }}">Открыть демо без регистрации</a>
+        <a data-goal="cta_lessons" class="hero-link" href="{% url 'demo_lessons' %}">Разбор демоверсии ЕГЭ <span aria-hidden="true">→</span></a>
       </div>
     </div>
     <figure class="hero-visual">
@@ -66,9 +66,9 @@
         <figcaption class="traj-head"><span>Траектория Ани</span><span class="traj-meta">пример · прогноз при текущем темпе</span></figcaption>
         {% include "partials/landing/chart.html" %}
       </div>
-      <a class="scan" href="{% url 'demo_lesson' 12 %}" aria-label="Разбор задания 12 демоверсии от методиста">
-        <img src="{% static 'img/landing/methodist-task12.webp' %}" width="690" height="480" loading="eager" decoding="async"
-             alt="Рукописный разбор методиста: производная, знаки на отрезке и наименьшее значение функции, ответ −83">
+      <a data-goal="cta_lessons" class="scan" href="{% url 'demo_lesson' 12 %}" aria-label="Разбор задания 12 демоверсии от преподавателя">
+        <img src="{% static 'img/landing/teacher-task12.webp' %}" width="1280" height="720" loading="eager" decoding="async"
+             alt="Разбор задания 12 от преподавателя: производная, знаки производной на отрезке и наименьшее значение функции, ответ −83">
       </a>
     </figure>
   </div>
@@ -155,7 +155,7 @@
       <details><summary>У нас уже есть репетитор. Зачем ещё что-то?<svg class="ico" aria-hidden="true"><use href="#i-plus"></use></svg></summary><p>Репетитор увидит карту навыков и не будет тратить урок на поиск слабых мест, а между уроками ученик занимается по плану.</p></details>
       <details><summary>Есть ли вторая часть?<svg class="ico" aria-hidden="true"><use href="#i-plus"></use></svg></summary><p>Да. Решения второй части фотографируются и проверяются экспертом по критериям ЕГЭ.</p></details>
       <details><summary>Прогноз — это гарантия балла?<svg class="ico" aria-hidden="true"><use href="#i-plus"></use></svg></summary><p>Нет. Это оценка при текущем темпе по ответам самого ученика, интервалом. Чем больше решено, тем она точнее.</p></details>
-      <details><summary>Как понять, подходит ли нам?<svg class="ico" aria-hidden="true"><use href="#i-plus"></use></svg></summary><p>Откройте <a href="{{ demo_urls.student }}">демо</a>: кабинет ученицы Ани и отчёт её мамы, без регистрации. Там же — <a href="{% url 'demo_lessons' %}">разбор демоверсии ЕГЭ</a> от методиста.</p></details>
+      <details><summary>Как понять, подходит ли нам?<svg class="ico" aria-hidden="true"><use href="#i-plus"></use></svg></summary><p>Откройте <a data-goal="cta_demo" href="{{ demo_urls.student }}">демо</a>: кабинет ученицы Ани и отчёт её мамы, без регистрации. Там же — <a data-goal="cta_lessons" href="{% url 'demo_lessons' %}">разбор демоверсии ЕГЭ</a> от преподавателя.</p></details>
       <details><summary>Сколько стоит и как отменить?<svg class="ico" aria-hidden="true"><use href="#i-plus"></use></svg></summary><p>Цены — на <a href="{{ pricing_url|default:'/pricing/' }}">странице тарифов</a>. Отменить подписку можно в настройках.</p></details>
     </div>
   </div>
@@ -166,7 +166,7 @@
     <div class="final-in sheet-page">
       <h2 id="lp-final">Посмотрите путь Ани, а&nbsp;потом начните свой</h2>
       <p>Демо открывается без регистрации и проводит по каждому разделу.</p>
-      <div class="final-cta"><a class="btn btn-lg btn-primary" href="{{ signup_url }}">Начать заниматься</a><a class="btn btn-lg btn-ghost" href="{{ demo_urls.student }}">Открыть демо</a></div>
+      <div class="final-cta"><a data-goal="cta_signup" class="btn btn-lg btn-primary" href="{{ signup_url }}">Начать заниматься</a><a data-goal="cta_demo" class="btn btn-lg btn-ghost" href="{{ demo_urls.student }}">Открыть демо</a></div>
     </div>
   </div>
 </section>

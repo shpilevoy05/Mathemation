@@ -20,6 +20,7 @@
   {% comment %}KaTeX грузится лениво из app.js и только на страницах, где есть формулы \( … \) или \[ … \].{% endcomment %}
   <meta name="math-assets" data-css="{% asset 'vendor/katex/katex.min.css' %}" data-js="{% asset 'vendor/katex/katex.min.js' %}" data-auto="{% asset 'vendor/katex/contrib/auto-render.min.js' %}">
   {% block extra_head %}{% endblock %}
+  {% include "partials/metrika.html" %}
 </head>
 <body{% if not show_chrome or hide_nav %} class="no-rail"{% endif %}>
   {% include "partials/icons.html" %}
@@ -202,5 +203,6 @@
   })();
   </script>
   {% endif %}
+  {% include "partials/cookie_note.html" %}
 </body>
 </html>

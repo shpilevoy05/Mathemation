@@ -1,0 +1,7 @@
+{% load assets %}{% if metrika_counter_id %}
+{# Счётчик Метрики. Контекст — apps.marketing.context_processors.metrika: только гостевые страницы и одна страница после регистрации. #}
+<script src="{% asset 'js/metrika.js' %}" defer
+        data-counter="{{ metrika_counter_id }}"
+        data-landing="{{ landing_variant|default:'' }}"
+        data-goal="{{ metrika_goal|default:'' }}"></script>
+{% endif %}

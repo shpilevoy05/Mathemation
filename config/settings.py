@@ -120,6 +120,7 @@ INSTALLED_APPS = [
     "apps.arena",
     "apps.studio",
     "apps.showcase",
+    "apps.marketing",
     "apps.web",
 ]
 
@@ -163,6 +164,8 @@ TEMPLATES = [
                 # Рельс собирается из данных: активный пункт и раскрытая
                 # группа — правила, а не разметка.
                 "apps.web.context_processors.navigation",
+                # Счётчик Яндекс Метрики — только на гостевых страницах.
+                "apps.marketing.context_processors.metrika",
             ],
         },
     },
@@ -689,6 +692,11 @@ INVITE_BLOCK_SECONDS = int(os.environ.get("INVITE_BLOCK_SECONDS") or 60 * 60)
 PASSWORD_RESET_MAX_ATTEMPTS = int(os.environ.get("PASSWORD_RESET_MAX_ATTEMPTS") or 5)
 PASSWORD_RESET_BLOCK_SECONDS = int(os.environ.get("PASSWORD_RESET_BLOCK_SECONDS") or 60 * 60)
 OPEN_SIGNUP_ENABLED = _env_bool("OPEN_SIGNUP_ENABLED", default=True)
+
+# Номер счётчика Яндекс Метрики. Пусто — счётчик не подключается вовсе.
+# Включать только после того, как в политике конфиденциальности указаны
+# Метрика и cookie (docs/marketing-ab.md, «Перед включением»).
+METRIKA_COUNTER_ID = (os.environ.get("METRIKA_COUNTER_ID") or "").strip()
 SIGNUP_MAX_FAILURES = int(os.environ.get("SIGNUP_MAX_FAILURES") or 20)
 SIGNUP_MAX_SUCCESSES = int(os.environ.get("SIGNUP_MAX_SUCCESSES") or 5)
 SIGNUP_WINDOW_SECONDS = int(os.environ.get("SIGNUP_WINDOW_SECONDS") or 60 * 60)

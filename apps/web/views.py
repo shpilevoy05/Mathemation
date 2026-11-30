@@ -12,6 +12,8 @@ from apps.billing.access import Feature
 from apps.billing.gate import require_feature
 from apps.exams.services import exam_countdown
 
+from apps.marketing.models import Landing
+from apps.marketing.services import capture_landing_touch
 from apps.practice.models import Attempt
 from apps.showcase.demo_lessons import DEMO_LESSONS
 from apps.showcase.services import cached_showcase_render
@@ -46,20 +48,35 @@ LANDING_VARIANTS = ("a", "b", "c")
 
 
 def landing_variant(request, slug):
-    """Варианты лендинга на выбор владельцу: видны только при DEBUG или сотруднику.
+    """Посадочные варианты A/B/C для рекламных кампаний (docs/marketing-ab.md).
 
-    Не кэшируются и закрыты от индексации: это черновики, а не вторая главная.
+    Открыты всем: на них ведёт реклама в Директе. Закрыты от индексации, чтобы
+    не спорить с главной в поиске. HTML общий для всех гостей и кешируется, как
+    главная; источник посетителя пишется в cookie ответа, а не в HTML.
     """
-    if slug not in LANDING_VARIANTS or not (settings.DEBUG or request.user.is_staff):
+    if slug not in LANDING_VARIANTS:
         raise Http404
     context = _landing_context(request)
-    context.update({"variant": slug, "variants": LANDING_VARIANTS, "lessons": DEMO_LESSONS})
-    return render(request, f"landing_variants/{slug}.html", context)
+    context.update({
+        "variant": slug,
+        "variants": LANDING_VARIANTS,
+        "lessons": DEMO_LESSONS,
+        "landing_variant": slug,
+        # Переключатель вариантов — инструмент сравнения при разработке.
+        "show_variant_switch": settings.DEBUG,
+    })
+    response = cached_showcase_render(request, f"landing_variants/{slug}.html", context)
+    capture_landing_touch(request, response, slug)
+    return response
 
 
 def dashboard(request):
     if not request.user.is_authenticated:
-        return cached_showcase_render(request, "landing.html", _landing_context(request))
+        context = _landing_context(request)
+        context["landing_variant"] = Landing.MAIN
+        response = cached_showcase_render(request, "landing.html", context)
+        capture_landing_touch(request, response, Landing.MAIN)
+        return response
     if is_smm(request.user) and not (
         is_methodist(request.user) or is_expert(request.user)
     ):

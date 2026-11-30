@@ -136,41 +136,55 @@ class SearchDiscoveryTests(TestCase):
 
 
 class LandingVariantTests(TestCase):
-    """Варианты лендинга по референсу Acctual — только для сравнения командой."""
+    """Посадочные A/B/C для рекламных кампаний: открыты всем, но не индексируются."""
+
+    def setUp(self):
+        cache.clear()
+
+    def tearDown(self):
+        cache.clear()
 
     @override_settings(DEBUG=False)
-    def test_variants_are_hidden_from_guests_in_production(self):
-        for slug in ("a", "b", "c"):
-            with self.subTest(slug=slug):
-                response = self.client.get(reverse("landing_variant", args=[slug]))
-                self.assertEqual(response.status_code, 404)
-
-    @override_settings(DEBUG=False)
-    def test_staff_sees_variants_in_production(self):
-        from django.contrib.auth import get_user_model
-
-        staff = get_user_model().objects.create_user(
-            username="variant-staff", password="x", is_staff=True
-        )
-        self.client.force_login(staff)
-        response = self.client.get(reverse("landing_variant", args=["a"]))
-        self.assertEqual(response.status_code, 200)
-
-    @override_settings(DEBUG=True)
-    def test_variants_render_without_indexing_or_methodist_caption(self):
+    def test_variants_are_public_without_indexing(self):
         for slug in ("a", "b", "c"):
             with self.subTest(slug=slug):
                 response = self.client.get(reverse("landing_variant", args=[slug]))
                 self.assertEqual(response.status_code, 200)
                 self.assertContains(response, 'name="robots" content="noindex, nofollow"')
                 self.assertContains(response, "css/landing-av.css")
-                self.assertNotContains(response, "Из разбора методиста")
+                # Переключатель — инструмент разработки, рекламный трафик его не видит.
+                self.assertNotContains(response, 'class="av-switch"')
+                self.assertNotContains(response, "Вариант A")
 
     @override_settings(DEBUG=True)
+    def test_variant_switch_is_shown_in_development(self):
+        response = self.client.get(reverse("landing_variant", args=["b"]))
+        self.assertContains(response, 'class="av-switch"')
+
     def test_unknown_variant_is_not_found(self):
         response = self.client.get(reverse("landing_variant", args=["z"]))
         self.assertEqual(response.status_code, 404)
 
-    def test_main_landing_has_no_methodist_caption(self):
-        response = self.client.get("/")
-        self.assertNotContains(response, "Из разбора методиста")
+    def test_public_copy_names_a_teacher_not_a_methodist(self):
+        pages = ["/", *(reverse("landing_variant", args=[s]) for s in "abc")]
+        for path in pages:
+            with self.subTest(path=path):
+                self.assertNotContains(self.client.get(path), "етодист")
+        # A показывает только артефакты продукта, разбор задания есть на остальных.
+        for path in ("/", *(reverse("landing_variant", args=[s]) for s in "bc")):
+            with self.subTest(path=path):
+                self.assertContains(self.client.get(path), "преподавател")
+        for name in ("demo_lessons",):
+            self.assertNotContains(self.client.get(reverse(name)), "етодист")
+
+    def test_variant_c_promises_the_tricks_of_the_demo(self):
+        response = self.client.get(reverse("landing_variant", args=["c"]))
+        self.assertContains(response, "Преподаватель разобрал все фишки заданий")
+        self.assertContains(response, "img/landing/teacher-task12.webp")
+
+    def test_main_actions_carry_metrika_goals(self):
+        for path in ("/", reverse("landing_variant", args=["a"])):
+            with self.subTest(path=path):
+                response = self.client.get(path)
+                self.assertContains(response, 'data-goal="cta_demo"')
+                self.assertContains(response, 'data-goal="cta_signup"')

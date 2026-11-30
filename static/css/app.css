@@ -2036,3 +2036,11 @@ button.demo-bar-link { min-height: 0; }
 .demo-lesson-nav { justify-content: space-between; margin-top: var(--space-5); }
 .demo-lessons-entry { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3-5); }
 .demo-lessons-part { margin: var(--space-5) 0 var(--space-3); font-size: var(--fs-lg, 1.15rem); }
+
+/* Плашка про cookie и Метрику (partials/cookie_note.html): только гостевые страницы. */
+.cookie-note { position: fixed; z-index: 70; right: var(--space-4); bottom: var(--space-4); display: flex; align-items: center; gap: var(--space-4); max-width: 520px; padding: var(--space-3) var(--space-3) var(--space-3) var(--space-5); border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--card); color: var(--ink-2); box-shadow: var(--shadow-lift); font-size: var(--fs-sm); line-height: 1.5; }
+.cookie-note[hidden] { display: none; }
+.cookie-note p { margin: 0; }
+.cookie-note a { color: var(--link); }
+.cookie-note .button { flex: 0 0 auto; }
+@media (max-width: 560px) { .cookie-note { left: var(--space-2); right: var(--space-2); bottom: var(--space-2); flex-direction: column; align-items: stretch; gap: var(--space-2-5); padding: var(--space-4); } }

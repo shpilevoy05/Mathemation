@@ -2,22 +2,22 @@
 {% load static %}
 {% block av_body %}
 {% comment %}
-Вариант C — сначала польза: бесплатный разбор демоверсии методистом, рукописный
-лист — главный артефакт. Продукт идёт вторым шагом.
+Вариант C — сначала польза: бесплатный разбор демоверсии преподавателем, слайд
+с разбором — главный артефакт. Продукт идёт вторым шагом.
 {% endcomment %}
 <section class="av-hero" aria-labelledby="av-title">
   <div class="wrap av-hero-split av-hero-split-wide">
     <div class="av-hero-copy">
       <p class="av-eyebrow">Демоверсия ЕГЭ · профильная математика</p>
-      <h1 id="av-title" class="av-h1">Методист разобрал демоверсию от&nbsp;руки. Задача за&nbsp;задачей</h1>
+      <h1 id="av-title" class="av-h1">Преподаватель разобрал все фишки заданий в&nbsp;демоверсии</h1>
       <p class="av-lead">Короткие ролики по заданиям первой и второй части. Смотрите без регистрации, а потом узнайте, какие из этих навыков у&nbsp;вас уже есть.</p>
       <div class="av-cta">
-        <a class="av-btn av-btn-lg av-btn-dark" href="{% url 'demo_lessons' %}">Смотреть разбор</a>
-        <a class="av-btn av-btn-lg av-btn-line" href="{{ demo_urls.student }}">Демо платформы</a>
+        <a data-goal="cta_lessons" class="av-btn av-btn-lg av-btn-dark" href="{% url 'demo_lessons' %}">Смотреть разбор</a>
+        <a data-goal="cta_demo" class="av-btn av-btn-lg av-btn-line" href="{{ demo_urls.student }}">Демо платформы</a>
       </div>
     </div>
-    <a class="av-panel av-tint-lav av-sheet-stage" href="{% url 'demo_lesson' 12 %}" aria-label="Открыть разбор задания 12">
-      <img class="av-sheet" src="{% static 'img/landing/methodist-task12.webp' %}" width="690" height="480" alt="Рукописный разбор методиста: производная, знаки на отрезке и наименьшее значение функции, ответ −83">
+    <a data-goal="cta_lessons" class="av-panel av-tint-lav av-sheet-stage" href="{% url 'demo_lesson' 12 %}" aria-label="Открыть разбор задания 12">
+      <img class="av-sheet" src="{% static 'img/landing/teacher-task12.webp' %}" width="1280" height="720" alt="Разбор задания 12 от преподавателя: производная, знаки производной на отрезке и наименьшее значение функции, ответ −83">
       <span class="av-sheet-play"><svg class="ico" aria-hidden="true"><use href="#i-play"></use></svg>Задание 12</span>
     </a>
   </div>
@@ -27,7 +27,7 @@
   <div class="wrap">
     <h2 id="av-tasks" class="av-h3">Задания в разборе</h2>
     <ul class="av-chips">
-      {% for lesson in lessons %}<li><a href="{% url 'demo_lesson' lesson.number %}"><b>{{ lesson.number }}</b>{{ lesson.topic }}</a></li>{% endfor %}
+      {% for lesson in lessons %}<li><a data-goal="cta_lessons" href="{% url 'demo_lesson' lesson.number %}"><b>{{ lesson.number }}</b>{{ lesson.topic }}</a></li>{% endfor %}
     </ul>
   </div>
 </section>
