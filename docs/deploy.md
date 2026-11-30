@@ -56,7 +56,7 @@ PostgreSQL и Valkey отдельно создавать не нужно: их �
 `BILLING_WEBHOOK_SECRET`. Проверки живут в `config/security.py` и падают на
 старте, а не в момент первой ошибки.
 
-`PUBLIC_SITE_URL=https://matemacia.ru` задаёт публичную схему и домен для
+`PUBLIC_SITE_URL=https://mathemation.ru` задаёт публичную схему и домен для
 canonical URL, Open Graph, `robots.txt` и `sitemap.xml` за nginx.
 
 ### Почта
@@ -124,8 +124,8 @@ docker compose -f infra/production/docker-compose.yml run --rm release
 docker compose -f infra/production/docker-compose.yml up -d
 
 # 4. Проверка
-curl -fsS https://matemacia.ru/healthz   # процесс жив
-curl -fsS https://matemacia.ru/readyz    # база и кеш отвечают
+curl -fsS https://mathemation.ru/healthz   # процесс жив
+curl -fsS https://mathemation.ru/readyz    # база и кеш отвечают
 ```
 
 Порядок важен. `release` выполняет миграции ровно один раз: параллельный

@@ -870,7 +870,7 @@ python manage.py makemigrations --check --dry-run --noinput
 ```powershell
 $env:DJANGO_DEBUG="0"
 $env:DJANGO_SECRET_KEY="<строка не короче 50 символов с разными символами>"
-$env:DJANGO_ALLOWED_HOSTS="matemacia.ru"
+$env:DJANGO_ALLOWED_HOSTS="mathemation.ru"
 python manage.py check --deploy
 Remove-Item Env:DJANGO_DEBUG,Env:DJANGO_SECRET_KEY,Env:DJANGO_ALLOWED_HOSTS
 ```
