@@ -72,8 +72,8 @@ class InviteRegistrationForm(forms.Form):
         if role == User.Role.STUDENT:
             self.fields["age_declaration"] = forms.BooleanField(
                 label=(
-                    "Мне есть 14 лет, а если мне меньше 18 — мой родитель "
-                    "(законный представитель) знает о регистрации"
+                    "Мне есть 14 лет, а если мне меньше 18 — мой родитель (законный "
+                    "представитель) согласен на регистрацию и подтвердит это по запросу"
                 )
             )
         if role == User.Role.PARENT and getattr(invite, "for_student_id", None):
@@ -131,8 +131,8 @@ class OpenSignupForm(forms.Form):
     age_declaration = forms.BooleanField(
         required=False,
         label=(
-            "Мне есть 14 лет, а если мне меньше 18 — мой родитель "
-            "(законный представитель) знает о регистрации"
+            "Мне есть 14 лет, а если мне меньше 18 — мой родитель (законный "
+            "представитель) согласен на регистрацию и подтвердит это по запросу"
         ),
     )
     website = forms.CharField(required=False, widget=forms.HiddenInput)

@@ -40,6 +40,18 @@ def consent(request):
     })
 
 
+def parent_consent(request):
+    """Бланк согласия законного представителя за ученика младше 18 (по образцу Сотки).
+
+    Основной путь — отметка родителя при подключении к аккаунту ученика
+    (ConsentRecord.Kind.PARENT_FOR_CHILD); бланк — запасной, присылается на почту.
+    """
+    return render(request, "legal/parent_consent.html", {
+        "draft": settings.LEGAL_DOCS_DRAFT,
+        "version": settings.LEGAL_DOCUMENT_VERSIONS["privacy"],
+    })
+
+
 @login_required
 def accept_documents(request):
     form = ConsentAcceptanceForm(request.POST or None, user=request.user)

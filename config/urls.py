@@ -254,6 +254,7 @@ urlpatterns = [
     path("legal/privacy/", legal_views.privacy, name="legal_privacy"),
     path("legal/terms/", legal_views.terms, name="legal_terms"),
     path("legal/consent/", legal_views.consent, name="legal_consent"),
+    path("legal/parent-consent/", legal_views.parent_consent, name="legal_parent_consent"),
     path("legal/accept/", legal_views.accept_documents, name="legal_accept"),
     path("demo/api/check/", showcase_views.DemoCheckView.as_view(), name="demo_check"),
     path("demo/", showcase_views.demo_page, {"page": "dashboard"}, name="demo_dashboard"),

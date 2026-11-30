@@ -11,8 +11,8 @@ class ConsentAcceptanceForm(forms.Form):
     age_declaration = forms.BooleanField(
         required=False,
         label=(
-            "Мне есть 14 лет, а если мне меньше 18 — мой родитель "
-            "(законный представитель) знает о регистрации"
+            "Мне есть 14 лет, а если мне меньше 18 — мой родитель (законный "
+            "представитель) согласен на регистрацию и подтвердит это по запросу"
         ),
     )
     parent_child_consent = forms.BooleanField(

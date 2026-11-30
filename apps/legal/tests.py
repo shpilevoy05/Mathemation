@@ -133,7 +133,7 @@ class ConsentMiddlewareTests(TestCase):
 
 class LegalDocumentTests(TestCase):
     def test_documents_are_public_and_show_draft_banner(self):
-        for name in ("legal_privacy", "legal_terms", "legal_consent"):
+        for name in ("legal_privacy", "legal_terms", "legal_consent", "legal_parent_consent"):
             with self.subTest(name=name):
                 response = self.client.get(reverse(name))
                 self.assertEqual(response.status_code, 200)
@@ -330,7 +330,7 @@ class LegalDocumentContentTests(TestCase):
     def test_documents_name_the_operator_and_have_no_placeholders(self):
         import re
 
-        for name in ("legal_privacy", "legal_terms", "legal_consent"):
+        for name in ("legal_privacy", "legal_terms", "legal_consent", "legal_parent_consent"):
             with self.subTest(name=name):
                 html = self.client.get(reverse(name)).content.decode()
                 self.assertIn("Шпилев", html)
@@ -352,3 +352,22 @@ class LegalDocumentContentTests(TestCase):
         for path in ("/", reverse("legal_privacy"), reverse("signup")):
             with self.subTest(path=path):
                 self.assertNotIn("fonts.googleapis.com", self.client.get(path).content.decode())
+
+
+class ParentConsentTests(TestCase):
+    """Ученик младше 18 — с согласия законного представителя (формат Сотки)."""
+
+    def test_privacy_requires_parent_consent_under_18_and_links_the_form(self):
+        html = self.client.get(reverse("legal_privacy")).content.decode()
+        self.assertIn(reverse("legal_parent_consent"), html)
+        self.assertIn("младше 18 лет", html)
+        self.assertIn("блокирует их обработку", html)
+
+    def test_form_page_offers_both_ways(self):
+        html = self.client.get(reverse("legal_parent_consent")).content.decode()
+        self.assertIn("Как законный представитель даю согласие", html)
+        self.assertIn("info@mathemation.ru", html)
+
+    def test_signup_age_checkbox_asks_for_parent_agreement(self):
+        html = self.client.get(reverse("signup")).content.decode()
+        self.assertIn("согласен на регистрацию", html)
