@@ -65,7 +65,12 @@ case "$role" in
         wait_for_db
         # Расписание — один процесс на всю установку: две копии beat означают
         # две ночные пересборки плана и двойные начисления.
-        exec celery -A config beat --loglevel "${CELERY_LOG_LEVEL:-info}"
+        # Файл состояния расписания — в /tmp: /app принадлежит root, а процесс
+        # работает от пользователя app. Ежедневные и недельные задачи заданы
+        # crontab и от файла не зависят; минутные после пересоздания контейнера
+        # просто начинают отсчёт заново.
+        exec celery -A config beat --loglevel "${CELERY_LOG_LEVEL:-info}" \
+            --schedule /tmp/celerybeat-schedule
         ;;
     social-bot)
         wait_for_db
