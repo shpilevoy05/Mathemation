@@ -244,7 +244,7 @@ class MatchParticipant(MatchChild):
     def title(self) -> str:
         if self.is_bot:
             return f"Бот · уровень {self.match.bot_level}"
-        return self.student.user.get_full_name() or self.student.user.username
+        return self.student.public_name
 
     @property
     def has_left(self) -> bool:

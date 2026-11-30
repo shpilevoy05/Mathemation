@@ -237,6 +237,7 @@ urlpatterns = [
         name="account_delete_request",
     ),
     path("account/password/", account_views.account_password, name="account_password"),
+    path("account/nickname/", account_views.account_nickname, name="account_nickname"),
     path(
         "account/parent-invites/create/",
         account_views.parent_invite_create,

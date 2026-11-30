@@ -19,6 +19,7 @@ from rest_framework.throttling import ScopedRateThrottle
 
 from apps.accounts.api import get_student
 from apps.accounts.models import StudentProfile
+from apps.accounts.nicknames import normalize_friend_code
 from apps.economy.services import cosmetic_codes
 
 from .ranks import rank_for_rating
@@ -60,10 +61,11 @@ from .services import (
 
 
 def _student_payload(student: StudentProfile) -> dict:
+    # Другим ученикам — только ник из словаря: имя, фамилия и логин наружу не
+    # уходят (логин — половина данных для входа, имя — персональные данные).
     return {
         "id": student.pk,
-        "username": student.user.username,
-        "name": student.user.get_full_name() or student.user.username,
+        "name": student.public_name,
     }
 
 
@@ -411,11 +413,11 @@ class FriendListView(views.APIView):
 
 
 class FriendRequestSerializer(serializers.Serializer):
-    username = serializers.CharField(max_length=150)
+    code = serializers.CharField(max_length=16)
 
 
 class FriendRequestView(views.APIView):
-    """POST {"username": "..."} — позвать в друзья."""
+    """POST {"code": "K7M4PQ"} — позвать в друзья по коду дружбы."""
 
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "purchase"
@@ -424,13 +426,15 @@ class FriendRequestView(views.APIView):
         student = get_student(request)
         serializer = FriendRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        other = StudentProfile.objects.filter(
-            user__username__iexact=serializer.validated_data["username"].strip(),
-            is_showcase=False,
-        ).select_related("user").first()
+        code = normalize_friend_code(serializer.validated_data["code"])
+        other = (
+            StudentProfile.objects.filter(friend_code=code, is_showcase=False)
+            .select_related("user").first()
+            if code else None
+        )
         if other is None:
             # Один и тот же ответ на «нет такого» и «это не ученик»: перебор
-            # логинов не должен превращаться в поиск по базе.
+            # кодов не должен превращаться в поиск по базе.
             return Response({"detail": "Такого ученика нет."}, status=404)
         try:
             link = send_friend_request(student, other)

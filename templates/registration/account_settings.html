@@ -47,6 +47,31 @@
     </section>
 
     {% if user.student_profile %}
+      <section class="card settings-card" id="nickname">
+        <h2>Ник в лигах и на арене</h2>
+        <p>Другие ученики видят только ник — не имя, не фамилию и не логин. Ник собирается из математических слов, свой текст не вводится.</p>
+        <div class="nickname-current">
+          <strong>{{ user.student_profile.public_name }}</strong>
+          <small>Код дружбы: <span class="num">{{ user.student_profile.friend_code }}</span></small>
+        </div>
+        {% if nickname_options %}
+          <form method="post" action="{% url 'account_nickname' %}" class="nickname-form">{% csrf_token %}
+            <fieldset>
+              <legend>Выбрать другой</legend>
+              <div class="nickname-chips">
+                {% for option in nickname_options %}
+                  <label><input class="choice-input" type="radio" name="nickname" value="{{ option }}"{% if forloop.first %} checked{% endif %}>{{ option }}</label>
+                {% endfor %}
+              </div>
+            </fieldset>
+            <div class="nickname-actions">
+              <button class="button button-primary" type="submit">Взять этот ник</button>
+              <a class="button" href="?nicknames=more#nickname">Другие варианты</a>
+            </div>
+          </form>
+        {% endif %}
+      </section>
+
       <section class="card settings-card">
         <h2>Родители</h2>
         <p>Родитель увидит недельный отчёт и прогноз, но не переписку с наставником.</p>

@@ -171,7 +171,7 @@ class StandingsTests(TestCase):
         enable_leagues(newcomer)
 
         rows = standings(self.cohort)
-        mine = next(row for row in rows if row["is_me"] is False and row["title"].startswith("rank-zero"))
+        mine = next(row for row in rows if row["member"].student_id == newcomer.pk)
 
         self.assertTrue(all(row["place"] > mine["place"] for row in rows if row["is_filler"]))
 

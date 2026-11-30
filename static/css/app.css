@@ -508,6 +508,17 @@ label:has(> input[type=checkbox]), label:has(> input[type=radio]) { display: fle
 .settings-note small { display: block; margin-top: var(--space-0-5); color: var(--muted); font-size: var(--fs-sm); line-height: 1.4; }
 .settings-note-icon { display: grid; place-items: center; flex: 0 0 40px; width: 40px; height: 40px; border-radius: 12px; color: var(--primary); background: var(--primary-soft); }
 .settings-note-icon svg { width: 20px; height: 20px; }
+/* Ник в лигах и на арене: варианты из словаря, свой текст не вводится. */
+.nickname-current { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-3); margin: var(--space-2) 0 var(--space-4); padding: var(--space-3) var(--space-4); border-radius: var(--radius); background: var(--card-2); }
+.nickname-current strong { font-family: var(--display); font-size: var(--fs-lg); color: var(--ink); }
+.nickname-current small { color: var(--muted); font-size: var(--fs-sm); }
+.nickname-form fieldset { margin: 0; padding: 0; border: 0; }
+.nickname-form legend { margin-bottom: var(--space-2); color: var(--muted); font-size: var(--fs-sm); font-weight: 600; }
+.nickname-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.nickname-chips label { display: inline-flex; align-items: center; min-height: 36px; padding: 0 var(--space-3-5); border: 1px solid var(--line); border-radius: 999px; color: var(--ink); background: var(--card); font-size: var(--fs-md); font-weight: 600; cursor: pointer; }
+.nickname-chips label:has(input:checked) { border-color: var(--primary); color: var(--link); background: color-mix(in srgb, var(--primary-soft) 60%, var(--card)); }
+.nickname-chips label:has(input:focus-visible) { outline: 2px solid var(--primary); outline-offset: 2px; }
+.nickname-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-4); }
 .danger-zone { margin-top: var(--space-4-5); border-color: color-mix(in srgb, var(--danger) 30%, var(--line)); }
 .danger-zone h2 { color: var(--danger); }
 .danger-zone form { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-3); }

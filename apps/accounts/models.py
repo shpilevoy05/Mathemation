@@ -63,9 +63,30 @@ class StudentProfile(models.Model):
     primary_error_variance = models.FloatField(default=0)
     # Сколько пробников уже сверено с прогнозом.
     calibration_samples = models.PositiveSmallIntegerField(default=0)
+    # Публичное имя в лигах и на арене — из словаря apps/accounts/nicknames.py.
+    # Имя, фамилия и логин другим ученикам не показываются.
+    nickname = models.CharField("ник", max_length=40, unique=True, null=True, blank=True)
+    # Код, по которому зовут в друзья: логин — половина данных для входа, его
+    # другим ученикам знать незачем.
+    friend_code = models.CharField("код дружбы", max_length=8, unique=True, null=True, blank=True)
 
     def __str__(self):
         return f"Student {self.user.username}"
+
+    @property
+    def public_name(self) -> str:
+        """Как ученика видят другие ученики."""
+        return self.nickname or "Ученик"
+
+    def save(self, *args, **kwargs):
+        from .nicknames import unique_friend_code, unique_nickname
+
+        fields = kwargs.get("update_fields")
+        if not self.nickname and (fields is None or "nickname" in fields):
+            self.nickname = unique_nickname()
+        if not self.friend_code and (fields is None or "friend_code" in fields):
+            self.friend_code = unique_friend_code()
+        super().save(*args, **kwargs)
 
 
 class ParentProfile(models.Model):

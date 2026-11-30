@@ -20,6 +20,8 @@ from .forms import (
 )
 from apps.marketing.services import record_signup
 
+from .nicknames import change_nickname, nickname_candidates
+
 from .models import Invite, User
 from .services import (
     accept_invite,
@@ -402,8 +404,38 @@ def account_settings(request):
             active_parent_invites(request.user.student_profile)
             if hasattr(request.user, "student_profile") else []
         ),
+        "nickname_options": _nickname_options(request),
         "deletion_request": latest_deletion_request(request.user),
     })
+
+
+NICKNAME_OPTIONS_SESSION_KEY = "nickname_options"
+
+
+def _nickname_options(request) -> list[str]:
+    """Варианты ника для ученика. Запоминаются в сессии: принимается только предложенное."""
+    if not hasattr(request.user, "student_profile"):
+        return []
+    options = request.session.get(NICKNAME_OPTIONS_SESSION_KEY)
+    if not options or request.GET.get("nicknames") == "more":
+        options = nickname_candidates(6)
+        request.session[NICKNAME_OPTIONS_SESSION_KEY] = options
+    return options
+
+
+@login_required
+def account_nickname(request):
+    """Сменить ник на один из предложенных платформой."""
+    profile = getattr(request.user, "student_profile", None)
+    if profile is None or request.method != "POST":
+        return redirect("account_settings")
+    offered = request.session.get(NICKNAME_OPTIONS_SESSION_KEY) or []
+    if change_nickname(profile, request.POST.get("nickname", ""), offered):
+        request.session.pop(NICKNAME_OPTIONS_SESSION_KEY, None)
+        messages.success(request, f"Теперь в лигах и на арене вы — «{profile.nickname}».")
+    else:
+        messages.error(request, "Этот ник уже заняли — выберите другой.")
+    return redirect(f"{reverse('account_settings')}#nickname")
 
 
 @login_required

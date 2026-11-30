@@ -494,7 +494,7 @@ class ArenaApiTests(TestCase):
     def test_friend_request_and_answer(self):
         response = self.client.post(
             "/api/arena/friends/request/",
-            {"username": self.friend.user.username}, content_type="application/json",
+            {"code": self.friend.friend_code.lower()}, content_type="application/json",
         )
         self.assertEqual(response.status_code, 201)
 
@@ -505,13 +505,37 @@ class ArenaApiTests(TestCase):
         self.assertEqual(answer.status_code, 200)
         self.assertTrue(are_friends(self.student, self.friend))
 
-    def test_unknown_username_is_not_found(self):
+    def test_unknown_code_is_not_found(self):
         response = self.client.post(
             "/api/arena/friends/request/",
-            {"username": "нет-такого"}, content_type="application/json",
+            {"code": "ZZZZZZ"}, content_type="application/json",
         )
 
         self.assertEqual(response.status_code, 404)
+
+    def test_login_no_longer_finds_a_friend(self):
+        # Логин — половина данных для входа: по нему друзей больше не ищут.
+        response = self.client.post(
+            "/api/arena/friends/request/",
+            {"code": self.friend.user.username}, content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_friend_list_shows_nickname_not_name_or_login(self):
+        self.friend.user.first_name = "Настоящее"
+        self.friend.user.last_name = "Имя"
+        self.friend.user.save()
+        self.client.post(
+            "/api/arena/friends/request/",
+            {"code": self.friend.friend_code}, content_type="application/json",
+        )
+        self.client.force_login(self.friend.user)
+        payload = self.client.get("/api/arena/friends/").json()
+        text = str(payload)
+        self.assertIn(self.student.nickname, text)
+        self.assertNotIn(self.student.user.username, text)
+        self.assertNotIn("username", text)
 
     def test_create_match_and_answer_through_the_api(self):
         created = self.client.post(

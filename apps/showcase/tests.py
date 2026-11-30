@@ -296,7 +296,7 @@ class ShowcaseTests(TestCase):
 
         self.client.force_login(self.real_user)
         response = self.client.post(
-            "/api/arena/friends/request/", {"username": self.student.user.username},
+            "/api/arena/friends/request/", {"code": self.student.friend_code},
             content_type="application/json",
         )
         self.assertEqual(response.status_code, 404)

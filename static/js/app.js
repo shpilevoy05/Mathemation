@@ -595,7 +595,7 @@
       try {
         await apiFetch("/api/arena/friends/request/", {
           method: "POST",
-          body: JSON.stringify({ username: friendForm.elements.username.value }),
+          body: JSON.stringify({ code: friendForm.elements.code.value }),
         });
         window.location.reload();
       } catch (exception) { error.hidden = false; error.textContent = exception.message; }

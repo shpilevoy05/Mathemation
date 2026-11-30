@@ -174,7 +174,7 @@ class LeagueMember(models.Model):
     def title(self) -> str:
         if self.is_filler:
             return f"Бот · {FILLER_NAMES[self.filler_index % len(FILLER_NAMES)]}"
-        return self.student.user.get_full_name() or self.student.user.username
+        return self.student.public_name
 
 
 # Имена заполнителей: буквы греческого алфавита — сразу видно, что это не
