@@ -68,6 +68,14 @@ MEDIA_DIR="$(env_default "$MEDIA_DIR" MEDIA_DIR /var/lib/docker/volumes/producti
 BACKUP_PASSPHRASE_FILE="$(env_default "$BACKUP_PASSPHRASE_FILE" BACKUP_PASSPHRASE_FILE)"
 BACKUP_REMOTE="$(env_default "$BACKUP_REMOTE" BACKUP_REMOTE)"
 BACKUP_PING_URL="$(env_default "$BACKUP_PING_URL" BACKUP_PING_URL)"
+# Каталог клиентских утилит той же основной версии, что и сервер. Без него
+# Ubuntu берёт новейший установленный клиент, а pg_restore 18 не может чисто
+# восстановить дамп в PostgreSQL 16 (SET transaction_timeout).
+PG_BINDIR="$(env_default "${PG_BINDIR:-}" PG_BINDIR)"
+if [[ -n "$PG_BINDIR" ]]; then
+    [[ -x "$PG_BINDIR/pg_dump" ]] || { echo "PG_BINDIR has no pg_dump: $PG_BINDIR" >&2; exit 1; }
+    export PATH="$PG_BINDIR:$PATH"
+fi
 
 failure_seen=0
 target=""

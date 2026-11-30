@@ -54,6 +54,13 @@ POSTGRES_SSLROOTCERT="$(env_default "${POSTGRES_SSLROOTCERT:-}" POSTGRES_SSLROOT
 BACKUP_PASSPHRASE_FILE="$(env_default "$BACKUP_PASSPHRASE_FILE" BACKUP_PASSPHRASE_FILE)"
 RESTORE_PRIVATE_MEDIA_DIR="$(env_default "$RESTORE_PRIVATE_MEDIA_DIR" RESTORE_PRIVATE_MEDIA_DIR /srv/restore/private-media)"
 RESTORE_MEDIA_DIR="$(env_default "$RESTORE_MEDIA_DIR" RESTORE_MEDIA_DIR /srv/restore/media)"
+# Клиент той же основной версии, что и сервер (см. backup.sh): pg_restore 18
+# шлёт PostgreSQL 16 неизвестный ему SET transaction_timeout и падает.
+PG_BINDIR="$(env_default "${PG_BINDIR:-}" PG_BINDIR)"
+if [[ -n "$PG_BINDIR" ]]; then
+    [[ -x "$PG_BINDIR/pg_restore" ]] || { echo "PG_BINDIR has no pg_restore: $PG_BINDIR" >&2; exit 1; }
+    export PATH="$PG_BINDIR:$PATH"
+fi
 
 for required in POSTGRES_DB POSTGRES_USER POSTGRES_PASSWORD POSTGRES_HOST; do
     [[ -n "${!required}" ]] || { echo "Missing required restore setting: $required" >&2; exit 1; }
