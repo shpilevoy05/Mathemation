@@ -33,7 +33,7 @@
           {% if field.name == "accept_terms" %}
             <label for="{{ field.id_for_label }}">{{ field }}<span>Я принимаю <a href="{% url 'legal_terms' %}" target="_blank" rel="noopener">пользовательское соглашение</a></span></label>
           {% elif field.name == "accept_privacy" %}
-            <label for="{{ field.id_for_label }}">{{ field }}<span>Даю согласие на <a href="{% url 'legal_privacy' %}" target="_blank" rel="noopener">обработку персональных данных</a></span></label>
+            <label for="{{ field.id_for_label }}">{{ field }}<span>Даю <a href="{% url 'legal_consent' %}" target="_blank" rel="noopener">согласие на обработку персональных данных</a></span></label>
           {% elif field.name == "age_declaration" or field.name == "parent_child_consent" %}
             <label for="{{ field.id_for_label }}">{{ field }}<span>{{ field.label }}</span></label>
           {% endif %}
@@ -44,7 +44,7 @@
     </form>
     <p class="auth-switch"><a href="{{ login_url }}">Уже есть аккаунт — войти</a></p>
     {% endif %}
-    <p class="legal-links"><a href="{% url 'legal_terms' %}">Пользовательское соглашение</a> · <a href="{% url 'legal_privacy' %}">Политика обработки персональных данных</a></p>
+    <p class="legal-links"><a href="{% url 'legal_terms' %}">Пользовательское соглашение</a> · <a href="{% url 'legal_privacy' %}">Политика обработки персональных данных</a> · <a href="{% url 'legal_consent' %}">Согласие на обработку данных</a></p>
   </section>
 </div>
 {% endblock %}

@@ -7,10 +7,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Матемация{% endblock %}</title>
   <link rel="icon" type="image/svg+xml" href="{% asset 'img/favicon.svg' %}">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet"
-        href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap">
+  {% comment %}Шрифты со своего сервера: с Google Fonts IP каждого посетителя уходил бы в Google (трансграничная передача ПДн).{% endcomment %}
+  <link rel="stylesheet" href="{% asset 'vendor/fonts/fonts.css' %}">
   <link rel="stylesheet" href="{% asset 'css/app.css' %}">
   {% comment %}Анимации косметики собраны из спецификации дизайна отдельным файлом: их правит дизайнер, и мешать их с версткой кабинета не стоит.{% endcomment %}
   <link rel="stylesheet" href="{% asset 'css/cosmetics.css' %}">

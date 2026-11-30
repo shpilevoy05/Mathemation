@@ -133,7 +133,7 @@ class ConsentMiddlewareTests(TestCase):
 
 class LegalDocumentTests(TestCase):
     def test_documents_are_public_and_show_draft_banner(self):
-        for name in ("legal_privacy", "legal_terms"):
+        for name in ("legal_privacy", "legal_terms", "legal_consent"):
             with self.subTest(name=name):
                 response = self.client.get(reverse(name))
                 self.assertEqual(response.status_code, 200)
@@ -322,3 +322,33 @@ class FeedbackTests(TestCase):
         feedback.refresh_from_db()
         self.assertEqual(feedback.status, Feedback.Status.IN_PROGRESS)
         self.assertEqual(feedback.staff_comment, "Проверяем")
+
+
+class LegalDocumentContentTests(TestCase):
+    """Документы оформлены на оператора-физлицо и не содержат заготовок."""
+
+    def test_documents_name_the_operator_and_have_no_placeholders(self):
+        import re
+
+        for name in ("legal_privacy", "legal_terms", "legal_consent"):
+            with self.subTest(name=name):
+                html = self.client.get(reverse(name)).content.decode()
+                self.assertIn("Шпилев", html)
+                self.assertIn("info@mathemation.ru", html)
+                self.assertIsNone(re.search(r"\[[А-ЯЁ][^\]]*\]", html), "остался плейсхолдер в квадратных скобках")
+
+    def test_privacy_lists_processors_and_cookies(self):
+        html = self.client.get(reverse("legal_privacy")).content.decode()
+        for needle in ("Timeweb Cloud", "Яндекс Метрика", "Kinescope", "mm_src", "Трансграничная передача персональных данных не осуществляется"):
+            with self.subTest(needle=needle):
+                self.assertIn(needle, html)
+
+    def test_signup_checkbox_links_to_separate_consent(self):
+        html = self.client.get(reverse("signup")).content.decode()
+        self.assertIn(reverse("legal_consent"), html)
+
+    def test_pages_load_no_google_fonts(self):
+        # IP посетителя не должен уходить в Google: шрифты раздаются со своего сервера.
+        for path in ("/", reverse("legal_privacy"), reverse("signup")):
+            with self.subTest(path=path):
+                self.assertNotIn("fonts.googleapis.com", self.client.get(path).content.decode())

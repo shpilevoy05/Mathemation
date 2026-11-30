@@ -34,7 +34,7 @@
         <div class="consent-list">
           <label for="{{ form.accept_terms.id_for_label }}">{{ form.accept_terms }}<span>Я принимаю <a href="{% url 'legal_terms' %}" target="_blank" rel="noopener">пользовательское соглашение</a></span></label>
           {% if form.accept_terms.errors %}<p class="form-error">{{ form.accept_terms.errors|join:" " }}</p>{% endif %}
-          <label for="{{ form.accept_privacy.id_for_label }}">{{ form.accept_privacy }}<span>Даю согласие на <a href="{% url 'legal_privacy' %}" target="_blank" rel="noopener">обработку персональных данных</a></span></label>
+          <label for="{{ form.accept_privacy.id_for_label }}">{{ form.accept_privacy }}<span>Даю <a href="{% url 'legal_consent' %}" target="_blank" rel="noopener">согласие на обработку персональных данных</a></span></label>
           {% if form.accept_privacy.errors %}<p class="form-error">{{ form.accept_privacy.errors|join:" " }}</p>{% endif %}
           <label for="{{ form.age_declaration.id_for_label }}">{{ form.age_declaration }}<span>{{ form.age_declaration.label }}</span></label>
           {% if form.age_declaration.errors %}<p class="form-error">{{ form.age_declaration.errors|join:" " }}</p>{% endif %}
@@ -44,7 +44,7 @@
       <p class="auth-switch">Есть код приглашения? <a href="{{ invite_url }}">Регистрация по коду</a></p>
       <p class="auth-switch"><a href="{{ login_url }}">Уже есть аккаунт — войти</a></p>
     {% endif %}
-    <p class="legal-links"><a href="{% url 'legal_terms' %}">Пользовательское соглашение</a> · <a href="{% url 'legal_privacy' %}">Политика обработки персональных данных</a></p>
+    <p class="legal-links"><a href="{% url 'legal_terms' %}">Пользовательское соглашение</a> · <a href="{% url 'legal_privacy' %}">Политика обработки персональных данных</a> · <a href="{% url 'legal_consent' %}">Согласие на обработку данных</a></p>
   </section>
 </div>
 {% endblock %}

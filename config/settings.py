@@ -287,8 +287,8 @@ USE_I18N = True
 USE_TZ = True
 
 LEGAL_DOCUMENT_VERSIONS = {
-    "privacy": "2026-10-01",
-    "terms": "2026-10-01",
+    "privacy": "2026-11-30",
+    "terms": "2026-11-30",
 }
 LEGAL_DOCS_DRAFT = _env_bool("LEGAL_DOCS_DRAFT", default=True)
 # Как и обязательный 2FA, принудительный шлюз включён вне DEBUG. Сами согласия

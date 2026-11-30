@@ -28,6 +28,18 @@ def terms(request):
     })
 
 
+def consent(request):
+    """Согласие на обработку ПДн — отдельным документом (ч. 1 ст. 9 152-ФЗ с 01.09.2025).
+
+    Версия общая с политикой: при регистрации согласие записывается как
+    ConsentRecord.Kind.PERSONAL_DATA с версией «privacy».
+    """
+    return render(request, "legal/consent.html", {
+        "draft": settings.LEGAL_DOCS_DRAFT,
+        "version": settings.LEGAL_DOCUMENT_VERSIONS["privacy"],
+    })
+
+
 @login_required
 def accept_documents(request):
     form = ConsentAcceptanceForm(request.POST or None, user=request.user)
