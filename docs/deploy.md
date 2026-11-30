@@ -34,9 +34,9 @@ TimeWeb есть только в Москве, а облачные сервер�
 
 | Что | Зачем |
 |---|---|
-| Облачный сервер: 2 vCPU, 4 ГБ, диск 60–80 ГБ, Ubuntu 24.04 | все контейнеры, включая базу; на диске база, загрузки учеников и 30 дней локальных бэкапов |
+| Облачный сервер: 2 vCPU, 4 ГБ, диск от 48 ГБ, Ubuntu 26.04 | все контейнеры, включая базу; на диске база, загрузки учеников и 30 дней локальных бэкапов |
 | Docker и Docker Compose на сервере | сами контейнеры |
-| На хосте: `postgresql-client-16`, `gpg`, `rclone`, `curl` | ночной бэкап; в Ubuntu 24.04 клиент 16 ставится из стандартного репозитория |
+| На хосте: `docker.io`, `docker-compose-v2`, `postgresql-client`, `gpg`, `rclone`, `certbot`, `curl` | контейнеры, ночной бэкап и сертификат; всё из стандартного репозитория Ubuntu, клиент PostgreSQL там 18-й — для сервера 16 это нормально |
 | Приватный бакет S3 и ключ доступа к нему | внешняя копия, переживающая потерю сервера; настраивается как remote rclone |
 | TLS-сертификат домена | `infra/production/certs/fullchain.pem` и `privkey.pem` |
 
@@ -108,13 +108,27 @@ python manage.py createsuperuser
 
 ## 2. Выкладка
 
+На сервере нет клона репозитория (и доступа к приватному GitHub): код
+закоммиченной версии заливается с рабочей машины архивом. `core.autocrlf=false`
+обязателен — иначе на Windows `git archive` отдаёт скрипты с CRLF и контейнер
+не запускается с ошибкой `exec .../entrypoint.sh: no such file or directory`.
+`.env.production` и `infra/production/certs/` в архив не входят и не
+затираются.
+
+```sh
+# На рабочей машине (Git Bash):
+git -c core.autocrlf=false archive --format=tar <коммит> \
+  | ssh -i ~/.ssh/matemacia_timeweb root@136.234.238.105 'cd /srv/matemacia && tar -xf -'
+```
+
 ```sh
 cd /srv/matemacia
-git fetch --tags && git checkout <тег>
-export APP_VERSION=<тег>
+export APP_VERSION=<коммит>
 
-# 1. Сборка образа (статика собирается внутри образа)
-docker compose -f infra/production/docker-compose.yml build
+# 1. Сборка образа (статика собирается внутри образа). Собирать через один
+#    сервис: все шесть сервисов приложения ссылаются на один образ, и общий
+#    `build` собирает их параллельно и падает с «image already exists».
+docker compose -f infra/production/docker-compose.yml build web
 
 # 2. Миграции и проверка прод-настроек — один процесс, до старта реплик.
 #    Заодно поднимет postgres и valkey и дождётся их готовности.
@@ -295,7 +309,7 @@ systemctl list-timers matemacia-backup.timer
 (`Persistent=true`) и добавляет случайную задержку до 10 минут. Строка для
 cron, если systemd недоступен, приведена ниже.
 
-Для дампа, шифрования, внешней копии и сигнала нужны `postgresql-client-16`,
+Для дампа, шифрования, внешней копии и сигнала нужны `postgresql-client`,
 `gpg`, `rclone` и `curl`. Версия `pg_dump` должна быть не младше сервера: при
 переходе контейнера на PostgreSQL 17 клиент на хосте обновляется первым.
 

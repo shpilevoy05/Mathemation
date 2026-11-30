@@ -523,3 +523,32 @@ class ShowcaseSharedContentIsolationTests(TestCase):
                 for expert in real_experts.order_by("pk")
             ),
         }
+
+
+class ShowcaseFitsPostgresLimitsTests(TestCase):
+    """SQLite не проверяет диапазон целых, а PostgreSQL проверяет.
+
+    Демо-данные с номером когорты 65000 проходили тесты и падали на первой
+    выкладке с «smallint out of range». Здесь каждое малое целое поле
+    проверяется на диапазон PostgreSQL после сборки витрины.
+    """
+
+    SMALLINT_MAX = 32767
+
+    def test_small_integer_values_fit_postgres_smallint(self):
+        from django.apps import apps
+        from django.db import models
+        from django.db.models import Max, Min
+
+        call_command("seed_demo", stdout=StringIO())
+        call_command("refresh_showcase", stdout=StringIO())
+        small = (models.SmallIntegerField, models.PositiveSmallIntegerField)
+        for model in apps.get_models():
+            for field in model._meta.concrete_fields:
+                if not isinstance(field, small):
+                    continue
+                with self.subTest(field=f"{model._meta.label}.{field.name}"):
+                    bounds = model.objects.aggregate(low=Min(field.name), high=Max(field.name))
+                    if bounds["high"] is not None:
+                        self.assertLessEqual(bounds["high"], self.SMALLINT_MAX)
+                        self.assertGreaterEqual(bounds["low"], -self.SMALLINT_MAX - 1)

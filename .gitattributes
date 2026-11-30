@@ -1,0 +1,5 @@
+# Файлы, которые исполняются или читаются внутри Linux-контейнеров и на сервере,
+# всегда с LF. С core.autocrlf=true на Windows они иначе получают CRLF при
+# checkout и git archive, и entrypoint.sh перестаёт запускаться.
+*.sh text eol=lf
+infra/production/** text eol=lf

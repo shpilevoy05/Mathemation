@@ -41,6 +41,11 @@ from apps.progress.models import ParentReport, ProgressSnapshot
 from apps.progress.services import ceiling_forecast, forecast_interval, primary_to_scaled
 from apps.showcase.services import rebuild_showcase_cache
 
+# Номер когорты демо-лиги: далеко за пределами настоящих когорт, но внутри
+# PositiveSmallIntegerField (до 32767). PostgreSQL отвергает больше, а SQLite
+# молча принимал прежние 65000 — ошибка всплыла только на первой выкладке.
+SHOWCASE_COHORT_INDEX = 32000
+
 
 def _moment(day, hour=18):
     return timezone.make_aware(datetime.combine(day, time(hour=hour)))
@@ -740,7 +745,7 @@ class Command(BaseCommand):
             defaults={"ends_on": ends, "status": LeagueSeason.Status.ACTIVE},
         )
         cohort, _ = LeagueCohort.objects.get_or_create(
-            season=season, league=League.GAMMA, index=65000
+            season=season, league=League.GAMMA, index=SHOWCASE_COHORT_INDEX
         )
         LeagueMember.objects.create(
             cohort=cohort,

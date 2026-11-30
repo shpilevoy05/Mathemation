@@ -348,3 +348,39 @@ class AcceptanceFlowTests(TestCase):
             self.assertIs(adapters.get_adapter("future_platform"), NewPlatformAdapter)
         finally:
             adapters._ADAPTERS.pop("future_platform", None)
+
+
+class RunSocialBotCommandTests(TestCase):
+    """Выключенный агент не должен ронять контейнер бота в цикл перезапусков."""
+
+    @override_settings(SOCIAL_AGENT_ENABLED=False, SOCIAL_AGENT_TELEGRAM_BOT_TOKEN="token")
+    def test_disabled_agent_does_not_poll_telegram(self):
+        from io import StringIO
+
+        from django.core.management import call_command
+
+        out = StringIO()
+        with patch("apps.social_agent.management.commands.run_social_bot.process_updates") as poll:
+            call_command("run_social_bot", "--once", stdout=out)
+        poll.assert_not_called()
+        self.assertIn("не опрашивается", out.getvalue())
+
+    @override_settings(SOCIAL_AGENT_ENABLED=True, SOCIAL_AGENT_TELEGRAM_BOT_TOKEN="")
+    def test_missing_token_does_not_poll_telegram(self):
+        from io import StringIO
+
+        from django.core.management import call_command
+
+        with patch("apps.social_agent.management.commands.run_social_bot.process_updates") as poll:
+            call_command("run_social_bot", "--once", stdout=StringIO())
+        poll.assert_not_called()
+
+    @override_settings(SOCIAL_AGENT_ENABLED=True, SOCIAL_AGENT_TELEGRAM_BOT_TOKEN="token")
+    def test_enabled_agent_polls_once(self):
+        from io import StringIO
+
+        from django.core.management import call_command
+
+        with patch("apps.social_agent.management.commands.run_social_bot.process_updates") as poll:
+            call_command("run_social_bot", "--once", stdout=StringIO())
+        poll.assert_called_once_with()
