@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import logging
+
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import transaction
@@ -8,6 +10,8 @@ from django.utils import timezone
 from apps.accounts.models import StudentProfile, User
 
 from .models import ConsentRecord, DataDeletionRequest, Feedback
+
+logger = logging.getLogger(__name__)
 
 EXPORT_ROW_LIMIT = 5000
 
@@ -202,7 +206,64 @@ def request_data_deletion(user: User) -> DataDeletionRequest:
     pending = DataDeletionRequest.objects.filter(
         user=user, status=DataDeletionRequest.Status.PENDING
     ).first()
-    return pending or DataDeletionRequest.objects.create(user=user)
+    if pending is not None:
+        return pending
+    deletion_request = DataDeletionRequest.objects.create(user=user)
+    # Письмо — после фиксации транзакции: заявка уже точно в базе.
+    transaction.on_commit(lambda: notify_deletion_request(deletion_request))
+    return deletion_request
+
+
+# Срок, который политика обещает от имени оператора: уничтожить данные не
+# позднее 30 дней после удаления аккаунта или отзыва согласия (ст. 21 152-ФЗ).
+DELETION_DEADLINE_DAYS = 30
+
+
+def privacy_requests_email() -> str:
+    """Куда слать заявки субъектов: PRIVACY_REQUESTS_EMAIL или адрес отправителя."""
+    from email.utils import parseaddr
+
+    explicit = getattr(settings, "PRIVACY_REQUESTS_EMAIL", "")
+    return explicit or parseaddr(settings.DEFAULT_FROM_EMAIL)[1]
+
+
+def notify_deletion_request(deletion_request: DataDeletionRequest) -> bool:
+    """Сообщить оператору о новой заявке на удаление. Сбой почты заявку не отменяет."""
+    from datetime import timedelta
+
+    from django.core.mail import send_mail
+    from django.urls import reverse
+
+    recipient = privacy_requests_email()
+    if not recipient or "@" not in recipient:
+        logger.warning("deletion request %s: no recipient for notification", deletion_request.pk)
+        return False
+    created = timezone.localtime(deletion_request.created_at)
+    deadline = created + timedelta(days=DELETION_DEADLINE_DAYS)
+    # Исполняют заявку в панели методиста (Django-админка её только показывает).
+    panel_path = reverse("admin-panel")
+    panel_url = f"{settings.PUBLIC_SITE_URL}{panel_path}" if settings.PUBLIC_SITE_URL else panel_path
+    user = deletion_request.user
+    body = (
+        f"Новая заявка на удаление данных № {deletion_request.pk}.\n\n"
+        f"Пользователь: {user.username} (роль: {user.get_role_display()}).\n"
+        f"Подана: {created:%d.%m.%Y %H:%M}.\n"
+        f"Исполнить до: {deadline:%d.%m.%Y} — политика обещает уничтожить данные "
+        f"не позднее {DELETION_DEADLINE_DAYS} дней (ст. 21 152-ФЗ).\n\n"
+        f"Исполнить: {panel_url} → «Обращения» → «Запросы на удаление» → заявка "
+        f"№ {deletion_request.pk} → исполнение (обезличивание необратимо)."
+    )
+    try:
+        send_mail(
+            f"Матемация: заявка на удаление данных № {deletion_request.pk}, срок {deadline:%d.%m.%Y}",
+            body,
+            None,
+            [recipient],
+        )
+    except Exception:  # почта не должна ломать подачу заявки
+        logger.exception("deletion request %s: notification failed", deletion_request.pk)
+        return False
+    return True
 
 
 @transaction.atomic

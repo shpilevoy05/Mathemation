@@ -371,3 +371,70 @@ class ParentConsentTests(TestCase):
     def test_signup_age_checkbox_asks_for_parent_agreement(self):
         html = self.client.get(reverse("signup")).content.decode()
         self.assertIn("согласен на регистрацию", html)
+
+
+@override_settings(
+    EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+    DEFAULT_FROM_EMAIL="Матемация <info@mathemation.ru>",
+    PUBLIC_SITE_URL="https://mathemation.ru",
+)
+class DeletionRequestNotificationTests(TestCase):
+    """Оператор узнаёт о заявке на удаление письмом: срок в 30 дней — его обязательство."""
+
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+
+        self.user = get_user_model().objects.create_user(
+            username="leaver", password="Pass-For-Leaver-1", role="student"
+        )
+
+    def _request(self):
+        from apps.legal.services import request_data_deletion
+
+        with self.captureOnCommitCallbacks(execute=True):
+            return request_data_deletion(self.user)
+
+    def test_new_request_emails_the_operator_with_deadline(self):
+        from django.core import mail
+
+        deletion_request = self._request()
+        self.assertEqual(len(mail.outbox), 1)
+        message = mail.outbox[0]
+        self.assertEqual(message.to, ["info@mathemation.ru"])
+        self.assertIn(f"№ {deletion_request.pk}", message.subject)
+        self.assertIn("leaver", message.body)
+        self.assertIn("Исполнить до", message.body)
+        self.assertIn("https://mathemation.ru/panel/", message.body)
+
+    def test_repeated_request_while_pending_sends_nothing_new(self):
+        from django.core import mail
+
+        first = self._request()
+        second = self._request()
+        self.assertEqual(first.pk, second.pk)
+        self.assertEqual(len(mail.outbox), 1)
+
+    @override_settings(PRIVACY_REQUESTS_EMAIL="privacy@example.com")
+    def test_explicit_recipient_wins(self):
+        from django.core import mail
+
+        self._request()
+        self.assertEqual(mail.outbox[0].to, ["privacy@example.com"])
+
+    def test_mail_failure_does_not_break_the_request(self):
+        from unittest.mock import patch
+
+        from apps.legal.models import DataDeletionRequest
+
+        with patch("django.core.mail.send_mail", side_effect=OSError("smtp down")):
+            with self.assertLogs("apps.legal.services", level="ERROR"):
+                self._request()
+        self.assertTrue(DataDeletionRequest.objects.filter(user=self.user).exists())
+
+    def test_settings_button_triggers_the_email(self):
+        from django.core import mail
+
+        self.client.force_login(self.user)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(reverse("account_delete_request"), {"password": "Pass-For-Leaver-1"})
+        self.assertEqual(len(mail.outbox), 1)

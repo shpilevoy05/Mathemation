@@ -693,6 +693,10 @@ PASSWORD_RESET_MAX_ATTEMPTS = int(os.environ.get("PASSWORD_RESET_MAX_ATTEMPTS") 
 PASSWORD_RESET_BLOCK_SECONDS = int(os.environ.get("PASSWORD_RESET_BLOCK_SECONDS") or 60 * 60)
 OPEN_SIGNUP_ENABLED = _env_bool("OPEN_SIGNUP_ENABLED", default=True)
 
+# Куда слать заявки субъектов ПДн (удаление данных). Пусто — на адрес из
+# DEFAULT_FROM_EMAIL (в проде info@mathemation.ru).
+PRIVACY_REQUESTS_EMAIL = (os.environ.get("PRIVACY_REQUESTS_EMAIL") or "").strip()
+
 # Номер счётчика Яндекс Метрики. Пусто — счётчик не подключается вовсе.
 # Включать только после того, как в политике конфиденциальности указаны
 # Метрика и cookie (docs/marketing-ab.md, «Перед включением»).
