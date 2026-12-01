@@ -128,17 +128,17 @@ def _bundle_price(count: int) -> int:
 # (код, название, эффект, значение, часы, цена, описание)
 CONSUMABLES: list[tuple[str, str, str, int, int, int, str]] = [
     ("freeze-1", "Заморозка серии", "streak_freeze", 1, 0, FREEZE_UNIT_PRICE,
-     "Один пропущенный день не сбрасывает серию."),
+     "Один пропущенный день не сбрасывает серию"),
     ("freeze-5", "Заморозка серии ×5", "streak_freeze", 5, 0, _bundle_price(5),
-     f"Пять пропусков про запас — на {BUNDLE_DISCOUNTS[5]} % дешевле поштучных."),
+     f"Пять пропусков про запас — на {BUNDLE_DISCOUNTS[5]} % дешевле поштучных"),
     ("freeze-10", "Заморозка серии ×10", "streak_freeze", 10, 0, _bundle_price(10),
-     f"Десять пропусков про запас — на {BUNDLE_DISCOUNTS[10]} % дешевле поштучных."),
+     f"Десять пропусков про запас — на {BUNDLE_DISCOUNTS[10]} % дешевле поштучных"),
     ("boost-12", f"Ускоритель опыта +{BOOST_PERCENT} % на 12 ч", "xp_boost",
-     BOOST_PERCENT, 12, BOOST_HOUR_PRICES[12], "Полтора опыта на один вечер."),
+     BOOST_PERCENT, 12, BOOST_HOUR_PRICES[12], "×1,5 опыта на один вечер"),
     ("boost-24", f"Ускоритель опыта +{BOOST_PERCENT} % на 24 ч", "xp_boost",
-     BOOST_PERCENT, 24, BOOST_HOUR_PRICES[24], "Полтора опыта на сутки занятий."),
+     BOOST_PERCENT, 24, BOOST_HOUR_PRICES[24], "×1,5 опыта на сутки занятий"),
     ("boost-48", f"Ускоритель опыта +{BOOST_PERCENT} % на 48 ч", "xp_boost",
-     BOOST_PERCENT, 48, BOOST_HOUR_PRICES[48], "Полтора опыта на выходные."),
+     BOOST_PERCENT, 48, BOOST_HOUR_PRICES[48], "×1,5 опыта на выходные"),
 ]
 
 # Значки — не товар: их выдают за достижения. В магазине им делать нечего,
@@ -175,7 +175,7 @@ TIER_LABELS = {
 }
 
 REWARD_NOTES = {
-    ("frame", "flame"): "Награда за серию 7 дней — не продаётся.",
+    ("frame", "flame"): "Награда за серию 7 дней — не продаётся",
 }
 
 
@@ -184,8 +184,8 @@ def reward_note(slot: str, code: str) -> str:
     if (slot, code) in REWARD_NOTES:
         return REWARD_NOTES[(slot, code)]
     if code.startswith("rosette-") or code.startswith("champion-"):
-        return "Награда за призовое место в лиге — не продаётся."
-    return "Награда — не продаётся."
+        return "Награда за призовое место в лиге — не продаётся"
+    return "Награда — не продаётся"
 
 _COSMETIC_GROUPS = (
     ("avatar", "Аватары", 0, AVATARS),

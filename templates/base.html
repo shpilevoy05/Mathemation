@@ -101,12 +101,11 @@
             </a>
           {% endif %}
           {% if not expert_access and not methodist_access and chrome_student and demo.role != 'parent' %}
-            <div class="rail-streak">
+            <div class="rail-streak{% if not rail_streak.active %} is-idle{% endif %}"
+                 title="{% if rail_streak.active %}Серия продлена сегодня{% else %}Серия продлится после сегодняшнего занятия{% endif %}">
               <svg aria-hidden="true"><use href="#i-flame"></use></svg>
-              <div>
-                <strong>{{ chrome_student.gamification_profile.streak_current|default:0 }} дн.</strong>
-                <small>серия жива, если заниматься сегодня</small>
-              </div>
+              <strong>{{ rail_streak.label }}</strong>
+              <span class="visually-hidden">{% if rail_streak.active %}, продлена сегодня{% else %}, сегодня ещё не продлена{% endif %}</span>
             </div>
           {% endif %}
           {% if not demo.active %}

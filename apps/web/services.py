@@ -1192,10 +1192,12 @@ def _shop_card(row: dict, balance: int) -> dict:
         ),
         "frosted": item.effect == ShopItem.Effect.STREAK_FREEZE,
         "group": "boost" if row["is_consumable"] else item.slot,
-        "description": item.description or row.get("effect_note") or (
+        # Описания карточек — подписи, а не предложения: без точки в конце,
+        # даже если в панели её поставили.
+        "description": (item.description or row.get("effect_note") or (
             reward_note(item.slot, item.code)
-            if item.tier == ShopItem.Tier.REWARD else "Оформление кабинета."
-        ),
+            if item.tier == ShopItem.Tier.REWARD else "Оформление кабинета"
+        )).rstrip("."),
         "available": row["owned"] or row["affordable"],
         "missing": max(item.price_coins - balance, 0),
         # Купленную косметику цена только путает: платить второй раз не за что.

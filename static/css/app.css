@@ -246,6 +246,10 @@ h3 { margin-bottom: var(--space-1-5); font-size: var(--fs-base); font-weight: 60
 .nav-chevron { width: 16px; height: 16px; margin-left: auto; transition: transform .18s ease; }
 .nav-group[open] summary { color: var(--on-night); }
 .nav-group[open] .nav-chevron { transform: rotate(180deg); }
+/* Глобальное `details { margin-top }` ниже давало пустоты между группами меню:
+   шаг между всеми пунктами рельса один — gap у .main-nav и .nav-sub. */
+.main-nav .nav-group { margin: 0; }
+.nav-group[open] .nav-sub { margin-top: var(--space-0-5); }
 .nav-sub { display: grid; gap: var(--space-0-5); padding-left: var(--space-3); margin-left: var(--space-5); border-left: 1px solid var(--night-line); }
 /* Длинный пункт («Диагностики и пробники») переносится на вторую строку, а не
    обрезается: ширина рельса фиксирована, а экраны бывают узкими. */
@@ -259,8 +263,12 @@ h3 { margin-bottom: var(--space-1-5); font-size: var(--fs-base); font-weight: 60
 .mobile-label, .mobile-tabs { display: none; }
 .rail-foot { display: grid; gap: var(--space-3); padding-top: var(--space-4-5); margin-top: auto; border-top: 1px solid var(--night-line); }
 .rail-streak { display: flex; align-items: center; gap: var(--space-2-5); padding: var(--space-2-5) var(--space-3); border: 1px solid rgba(245, 138, 30, .32); border-radius: var(--radius); background: linear-gradient(120deg, rgba(245, 138, 30, .18), rgba(211, 58, 80, .14)); }
-.rail-streak svg { width: 30px; height: 30px; animation: flame 1.6s ease-in-out infinite; }
-.rail-streak strong { color: var(--flame-1); font-family: var(--data); font-variant-numeric: tabular-nums; font-size: var(--fs-base); line-height: 1.1; }
+.rail-streak svg { flex: 0 0 auto; width: 40px; height: 40px; animation: flame 1.6s ease-in-out infinite; }
+.rail-streak strong { color: var(--flame-1); font-family: var(--data); font-variant-numeric: tabular-nums; font-size: var(--fs-lg); line-height: 1.1; }
+/* Сегодня серию ещё не продлили: огонь и число серые, без анимации. */
+.rail-streak.is-idle { border-color: rgba(255, 255, 255, .12); background: rgba(255, 255, 255, .05); }
+.rail-streak.is-idle svg { animation: none; filter: grayscale(1); opacity: .55; }
+.rail-streak.is-idle strong { color: var(--night-muted); }
 .rail-streak small { color: var(--night-ink); font-size: var(--fs-2xs); }
 /* Состояние доступа в рельсе: заметно, но не кричит, пока идёт пробный период. */
 .rail-access { display: flex; align-items: center; gap: var(--space-2-5); padding: var(--space-2-5) var(--space-3); border: 1px solid rgba(79, 107, 234, .38); border-radius: var(--radius); background: rgba(79, 107, 234, .16); text-decoration: none; }
@@ -515,9 +523,12 @@ label:has(> input[type=checkbox]), label:has(> input[type=radio]) { display: fle
 .nickname-form fieldset { margin: 0; padding: 0; border: 0; }
 .nickname-form legend { margin-bottom: var(--space-2); color: var(--muted); font-size: var(--fs-sm); font-weight: 600; }
 .nickname-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.nickname-chips label { display: inline-flex; align-items: center; min-height: 36px; padding: 0 var(--space-3-5); border: 1px solid var(--line); border-radius: 999px; color: var(--ink); background: var(--card); font-size: var(--fs-md); font-weight: 600; cursor: pointer; }
+/* Селектор с :has() — чтобы перебить общее label:has(> input[type=radio]) с align-items: flex-start. */
+.nickname-chips label:has(> input[type=radio]) { display: inline-flex; align-items: center; min-height: 36px; line-height: 1.2; padding: 0 var(--space-3-5); border: 1px solid var(--line); border-radius: 999px; color: var(--ink); background: var(--card); font-size: var(--fs-md); font-weight: 600; cursor: pointer; }
 .nickname-chips label:has(input:checked) { border-color: var(--primary); color: var(--link); background: color-mix(in srgb, var(--primary-soft) 60%, var(--card)); }
 .nickname-chips label:has(input:focus-visible) { outline: 2px solid var(--primary); outline-offset: 2px; }
+/* Карточка входной диагностики: строки и кнопка не слипаются. */
+.diagnostic-list li .button { margin-top: var(--space-3); }
 .nickname-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-4); }
 .danger-zone { margin-top: var(--space-4-5); border-color: color-mix(in srgb, var(--danger) 30%, var(--line)); }
 .danger-zone h2 { color: var(--danger); }
@@ -1775,7 +1786,7 @@ body.no-rail .logo, .auth-card .logo { color: var(--ink); }
      длинные подписи уходят, остаются знак, аватар и выход. */
   .rail-foot { display: flex; flex-direction: row; align-items: center; gap: var(--space-2-5); margin: 0 0 0 auto; padding: 0; border: 0; }
   .rail-streak { gap: var(--space-1-5); padding: var(--space-1) var(--space-2-5) var(--space-1) var(--space-2); border-radius: 999px; }
-  .rail-streak svg { width: 18px; height: 18px; }
+  .rail-streak svg { width: 22px; height: 22px; }
   .rail-streak small { display: none; }
   .rail-streak strong { font-size: var(--fs-md); }
   .account-menu { gap: var(--space-2); }
@@ -2055,3 +2066,15 @@ button.demo-bar-link { min-height: 0; }
 .cookie-note a { color: var(--link); }
 .cookie-note .button { flex: 0 0 auto; }
 @media (max-width: 560px) { .cookie-note { left: var(--space-2); right: var(--space-2); bottom: var(--space-2); flex-direction: column; align-items: stretch; gap: var(--space-2-5); padding: var(--space-4); } }
+
+/* Сравнение тарифов (pricing.html): строка — возможность, колонка — тариф. */
+.tariff-compare h2 { margin-bottom: var(--space-4); }
+.tariff-compare-scroll { overflow-x: auto; margin: 0 calc(var(--space-2) * -1); padding: 0 var(--space-2); }
+.tariff-compare table { width: 100%; min-width: 560px; border-collapse: collapse; font-size: var(--fs-md); }
+.tariff-compare th, .tariff-compare td { padding: var(--space-3) var(--space-3); border-bottom: 1px solid var(--line); text-align: center; vertical-align: middle; }
+.tariff-compare thead th { color: var(--ink); font-family: var(--display); font-size: var(--fs-base); font-weight: 700; }
+.tariff-compare tbody th[scope="row"] { color: var(--ink-2); font-weight: 500; text-align: left; }
+.tariff-compare-group th { padding-top: var(--space-5); color: var(--ink); font-family: var(--display); font-size: var(--fs-base); font-weight: 700; text-align: left; border-bottom-color: var(--line-strong); }
+.tariff-compare td.is-no { color: var(--muted-2); }
+.tariff-compare td.is-text { color: var(--ink); font-size: var(--fs-sm); }
+.tariff-mark { width: 20px; height: 20px; color: var(--success); }

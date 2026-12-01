@@ -50,6 +50,33 @@ def streak_unit() -> str:
     return "дн." if streak_mode() == "daily" else "нед."
 
 
+def _plural(count: int, one: str, few: str, many: str) -> str:
+    tail = count % 100
+    if 11 <= tail <= 14:
+        return many
+    return {1: one, 2: few, 3: few, 4: few}.get(count % 10, many)
+
+
+def streak_status(student, today: date | None = None) -> dict:
+    """Серия для рельса: число, подпись и занимался ли ученик в текущем периоде.
+
+    «Серым» серия становится, пока в текущем дне (неделе) не было занятия: она
+    ещё жива, но сегодня не продлена.
+    """
+    try:
+        profile = student.gamification_profile
+    except GamificationProfile.DoesNotExist:
+        profile = None
+    count = profile.streak_current if profile else 0
+    today = today or timezone.localdate()
+    active = bool(profile and profile.streak_period_anchor == _period_anchor(today))
+    if streak_mode() == "daily":
+        unit = _plural(count, "день", "дня", "дней")
+    else:
+        unit = _plural(count, "неделя", "недели", "недель")
+    return {"count": count, "label": f"{count} {unit}", "active": active}
+
+
 def streak_badges(profile) -> list[dict]:
     return [
         {

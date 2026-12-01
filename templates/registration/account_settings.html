@@ -49,7 +49,7 @@
     {% if user.student_profile %}
       <section class="card settings-card" id="nickname">
         <h2>Ник в лигах и на арене</h2>
-        <p>Другие ученики видят только ник — не имя, не фамилию и не логин. Ник собирается из математических слов, свой текст не вводится.</p>
+        <p>Другие ученики будут видеть только его.</p>
         <div class="nickname-current">
           <strong>{{ user.student_profile.public_name }}</strong>
           <small>Код дружбы: <span class="num">{{ user.student_profile.friend_code }}</span></small>
@@ -106,7 +106,7 @@
   {% if deletion_request %}
     <p>Запрос на удаление: <strong>{{ deletion_request.get_status_display }}</strong>.</p>
   {% else %}
-    <p>Методист обезличит аккаунт: имя, почта, переписка и загруженные работы будут удалены, вход станет невозможен. Действие необратимо.</p>
+    <p>Действие необратимо.</p>
     <form method="post" action="{% url 'account_delete_request' %}">{% csrf_token %}
       <div class="field">
         <label for="id_delete_password">Текущий пароль для подтверждения</label>

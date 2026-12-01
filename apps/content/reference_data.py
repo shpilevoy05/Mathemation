@@ -89,8 +89,6 @@ def _seed_pricing(report: ReferenceSeedReport) -> None:
          "Эквайринг подключается: пока куратор выставляет счёт вручную."),
         ("sbp", "СБП по QR-коду", "Перевод по системе быстрых платежей.",
          "Куратор пришлёт QR-код и подтвердит зачисление в течение дня."),
-        ("invoice", "Счёт для организации", "Оплата от юридического лица.",
-         "Напишите куратору реквизиты — счёт придёт на почту."),
     ]
     for order, (code, title, description, instructions) in enumerate(methods):
         _, created = PaymentMethod.objects.update_or_create(

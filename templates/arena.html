@@ -9,7 +9,7 @@
     <div>
       <p class="eyebrow">Соревнование</p>
       <h1>Арена</h1>
-      <p>Короткие партии против друга, случайного соперника или бота. Задачи те же, что в тренировке, теория — та же, что в уроках; меняется только азарт.</p>
+      <p>Партии не двигают освоение тем: скорость под таймером — не то же самое, что понимание. Короткие партии против друга, случайного соперника или бота. Задачи те же, что в тренировке, теория — та же, что в уроках; меняется только азарт.</p>
     </div>
     <div class="league-card league-card--{{ arena_rank.code }}">
       <svg class="league-card-badge" viewBox="0 0 48 48" aria-hidden="true"><use href="#rank-{{ arena_rank.code }}"></use></svg>
@@ -87,7 +87,6 @@
                   <span class="pips" aria-hidden="true">{% for pip in "12345" %}<i{% if pip <= step %} class="on"{% endif %}></i>{% endfor %}</span><b>{{ step }}</b></label>
               {% endfor %}
             </div>
-            <p class="setup-hint"><span data-level-prefix>Уровень</span> <b class="num" data-level-output>3</b> — <span data-level-note>ошибается в 15 % задач, на задачу — около 30 секунд</span>.</p>
           </fieldset>
 
           <div class="setup-speed" data-speed-rules>
@@ -262,7 +261,6 @@
     {% else %}
       <p class="empty-copy">Здесь появится история партий.</p>
     {% endif %}
-    <p class="disclaimer">Партии не двигают освоение тем: скорость под таймером — не то же самое, что понимание. Награда даётся за первые {{ reward_limit }} партий в день, чтобы арена не заменяла занятия.</p>
   </section>
 {% endif %}
 {% endblock %}

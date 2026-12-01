@@ -88,18 +88,12 @@
       </p>
       {% if item.promotion %}<p class="muted">{{ item.promotion.title }}: −{{ item.discount_rub|floatformat:0 }} ₽</p>{% endif %}
       {% if item.tariff.description %}<p>{{ item.tariff.description }}</p>{% endif %}
-      {% if item.tariff.features %}
-        <ul class="plain-list">
-          {% for name, value in item.tariff.features.items %}<li><strong>{{ name }}</strong><small>{{ value }}</small></li>{% endfor %}
-        </ul>
-      {% endif %}
       {% if checkout_enabled %}
         <button class="button button-primary" type="button" data-checkout="{{ item.tariff.id }}">Оплатить</button>
       {% else %}
         <button class="button button-primary" type="button" disabled>Оплата скоро</button>
         <p class="disclaimer">Приём платежей ещё не подключён. Напишите куратору — он выставит счёт вручную и откроет доступ.</p>
       {% endif %}
-      <small class="muted">Версия тарифа {{ item.tariff.version }}</small>
     </section>
   {% empty %}
     <section class="empty-state">
@@ -108,6 +102,39 @@
     </section>
   {% endfor %}
 </div>
+
+{% if quotes and comparison %}
+<section class="card tariff-compare" aria-labelledby="compare-title">
+  <h2 id="compare-title">Что входит в тарифы</h2>
+  <div class="tariff-compare-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col"><span class="visually-hidden">Возможность</span></th>
+          {% for item in quotes %}<th scope="col">{{ item.tariff.title }}</th>{% endfor %}
+        </tr>
+      </thead>
+      {% for section in comparison %}
+        <tbody>
+          <tr class="tariff-compare-group"><th scope="rowgroup" colspan="{{ quotes|length|add:1 }}">{{ section.group }}</th></tr>
+          {% for row in section.rows %}
+            <tr>
+              <th scope="row">{{ row.label }}</th>
+              {% for cell in row.cells %}
+                <td class="is-{{ cell.kind }}">
+                  {% if cell.kind == "yes" %}<svg class="tariff-mark" aria-hidden="true"><use href="#i-check"></use></svg><span class="visually-hidden">{{ cell.text }}</span>
+                  {% elif cell.kind == "no" %}<span aria-hidden="true">—</span><span class="visually-hidden">{{ cell.text }}</span>
+                  {% else %}{{ cell.text }}{% endif %}
+                </td>
+              {% endfor %}
+            </tr>
+          {% endfor %}
+        </tbody>
+      {% endfor %}
+    </table>
+  </div>
+</section>
+{% endif %}
 
 <section class="card">
   <div class="section-heading">
@@ -137,7 +164,7 @@
 </section>
 
 <section class="card">
-  <div class="section-heading"><h2>Способы оплаты</h2><span class="muted">настраиваются администратором</span></div>
+  <div class="section-heading"><h2>Способы оплаты</h2></div>
   {% if payment_methods %}
     <ul class="plain-list">
       {% for method in payment_methods %}
@@ -151,6 +178,6 @@
   {% else %}
     <p class="muted">Способы оплаты ещё не заданы. Пока оплата обсуждается с куратором напрямую.</p>
   {% endif %}
-  <p class="disclaimer">Платит взрослый: для ученика младше 18 лет плательщиком выступает родитель. Возврат оформляется через куратора и снимает подписку.</p>
+  <p class="disclaimer">Возврат оформляется через куратора и снимает подписку.</p>
 </section>
 {% endblock %}

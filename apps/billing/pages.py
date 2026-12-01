@@ -8,6 +8,7 @@
 from django.shortcuts import render
 
 from .access import FEATURE_TITLES, LOCKED_EXPIRED, subscription_state
+from .comparison import comparison_table
 from .models import PaymentMethod
 from .services import (
     active_addons,
@@ -26,6 +27,7 @@ def pricing_context(promo_code: str = "") -> dict:
     )
     return {
         "quotes": quotes,
+        "comparison": comparison_table([item["tariff"] for item in quotes]),
         "payment_methods": active_payment_methods(),
         "addons": active_addons(),
         "promotions": running_promotions(),

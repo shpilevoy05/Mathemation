@@ -74,8 +74,12 @@ def navigation(request):
     student = getattr(request, "chrome_student", None) or getattr(
         getattr(request, "user", None), "student_profile", None
     )
+    from apps.gamification.services import streak_status
+
     return {
         "chrome_student": student,
+        # Серия на рельсе: «N дней», серая, пока сегодня не было занятий.
+        "rail_streak": streak_status(student) if student is not None else None,
         "show_chrome": bool(
             demo or getattr(getattr(request, "user", None), "is_authenticated", False)
         ),
