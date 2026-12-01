@@ -1,0 +1,15 @@
+{# Траектория балла на клетчатом листе. Пример ученицы Ани: 52 в октябре, три пробника, цель 80 к июню. Подчёркивание цели — «красная ручка» (--pen). #}
+<svg class="hc" viewBox="0 0 440 240" role="img" aria-label="Пример: прогноз ученицы Ани растёт с 52 в октябре до 80 к июню, пробники 59, 67 и 75 по пути">
+  <line x1="16" y1="44" x2="424" y2="44" class="hc-target"/>
+  <path d="M16 190 C 40 178, 58 162, 79 153 S 180 122, 220 112 S 290 80, 322 70 S 395 50, 424 44 L 424 206 L 16 206 Z" class="hc-area"/>
+  <path d="M16 190 C 40 178, 58 162, 79 153 S 180 122, 220 112 S 290 80, 322 70 S 395 50, 424 44" class="hc-line"/>
+  <g class="hc-mock"><circle cx="79" cy="153" r="5"/><text x="79" y="138" text-anchor="middle">пробник 59</text></g>
+  <g class="hc-mock"><circle cx="220" cy="112" r="5"/><text x="220" y="97" text-anchor="middle">пробник 67</text></g>
+  <g class="hc-mock"><circle cx="322" cy="70" r="5"/><text x="322" y="55" text-anchor="middle">75</text></g>
+  <circle cx="16" cy="190" r="6" class="hc-now"/>
+  <text x="26" y="214" class="hc-note">сейчас 52</text>
+  <circle cx="424" cy="44" r="6" class="hc-goal"/>
+  <text x="424" y="28" text-anchor="end" class="hc-goal-t">цель 80</text>
+  <path d="M371 34 C 384 37, 404 36, 426 32" class="hc-pen"/>
+  <g class="hc-months"><text x="16" y="234">окт</text><text x="118" y="234" text-anchor="middle">дек</text><text x="220" y="234" text-anchor="middle">фев</text><text x="322" y="234" text-anchor="middle">апр</text><text x="424" y="234" text-anchor="end">июн</text></g>
+</svg>

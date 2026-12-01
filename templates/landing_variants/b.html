@@ -1,0 +1,73 @@
+{% extends "landing_variants/_base.html" %}
+{% load static %}
+{% block av_body %}
+{% comment %}
+Вариант B — для родителя: главный артефакт — еженедельный отчёт крупным
+«бумажным» документом; за ним — разбор задания 12 от преподавателя.
+{% endcomment %}
+<section class="av-hero" aria-labelledby="av-title">
+  <div class="wrap av-hero-split">
+    <div class="av-hero-copy">
+      <p class="av-eyebrow">Для родителей старшеклассников</p>
+      <h1 id="av-title" class="av-h1">Каждый понедельник понятно, успевает ли ребёнок к&nbsp;ЕГЭ</h1>
+      <p class="av-lead">Матемация ведёт подготовку к профильной математике по плану на ваши часы, а вам раз в неделю присылает одно предложение о главном.</p>
+      <div class="av-cta">
+        <a data-goal="cta_demo_parent" class="av-btn av-btn-lg av-btn-dark" href="{{ demo_urls.parent }}">Посмотреть отчёт родителю</a>
+        <a data-goal="cta_demo" class="av-btn av-btn-lg av-btn-line" href="{{ demo_urls.student }}">Кабинет ученика</a>
+      </div>
+      <ul class="av-checks">
+        <li><svg class="ico" aria-hidden="true"><use href="#i-check"></use></svg>Без регистрации, на примере ученицы Ани</li>
+        <li><svg class="ico" aria-hidden="true"><use href="#i-check"></use></svg>Вторую часть проверяет эксперт</li>
+      </ul>
+    </div>
+    <div class="av-doc-wrap">
+      <img class="av-doc-scan" src="{% static 'img/landing/teacher-task12.webp' %}" width="1280" height="720" alt="Разбор задания 12 от преподавателя: производная, знаки производной на отрезке и наименьшее значение функции, ответ −83">
+      <article class="av-doc" aria-label="Пример отчёта родителю">
+        <header class="av-doc-h">
+          <span class="ava" aria-hidden="true">А</span>
+          <div><b>Аня · итоги недели</b><small>19–25 октября · пример</small></div>
+          <span class="av-doc-tag"><svg class="ico" aria-hidden="true"><use href="#i-check"></use></svg>Успевает</span>
+        </header>
+        <p class="av-doc-lead">При 8&nbsp;часах в&nbsp;неделю прогноз <b>76</b>. Цель 80 достижима при 10&nbsp;часах.</p>
+        <div class="av-doc-chart">{% include "partials/landing/chart.html" %}</div>
+        <dl class="av-doc-facts">
+          <div><dt>Сделано</dt><dd>Степени и показательные уравнения</dd></div>
+          <div><dt>Мешает</dt><dd>Логарифмические неравенства</dd></div>
+          <div><dt>Дальше</dt><dd>Пробник в субботу</dd></div>
+        </dl>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="av-sec" aria-labelledby="av-why">
+  <div class="wrap">
+    <div class="av-panel av-panel-tint">
+      <div class="av-split-head av-split-head-tight">
+        <h2 id="av-why" class="av-h2">Без отчёта о проблеме узнают на&nbsp;пробнике в&nbsp;апреле</h2>
+        <p class="av-lead">Мы не присылаем журнал каждой задачи. Только то, по чему можно принять решение.</p>
+      </div>
+      <div class="av-trio">
+        <div class="av-card"><svg class="ico av-ico" aria-hidden="true"><use href="#i-target"></use></svg><h3>Успевает или нет</h3><p>Прогноз при текущем темпе и сколько часов нужно до цели.</p></div>
+        <div class="av-card"><svg class="ico av-ico" aria-hidden="true"><use href="#i-checklist"></use></svg><h3>Что сделано</h3><p>Темы, закрытые за неделю, и занятия по плану.</p></div>
+        <div class="av-card"><svg class="ico av-ico" aria-hidden="true"><use href="#i-repeat"></use></svg><h3>Что мешает</h3><p>Где ошибки и какая тема под ними — есть о чём поговорить с репетитором.</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="av-sec" id="how" aria-labelledby="av-how">
+  <div class="wrap">
+    <p class="av-eyebrow">Как это работает</p>
+    <h2 id="av-how" class="av-h2">Ученик занимается по плану, вы видите итог</h2>
+    <div class="av-pair">
+      <article class="av-tile av-tint-ice step"><div class="av-tile-copy"><h3>Диагностика и карта навыков</h3><p>В первую неделю ясно, с каких тем начинать и на чём держатся ошибки.</p></div><div class="av-tile-art">{% include "partials/landing/art_map.html" %}</div></article>
+      <article class="av-tile av-tint-lav step"><div class="av-tile-copy"><h3>План на ваши часы</h3><p>40–70 минут в день. Пропущенное расходится по неделе.</p></div><div class="av-tile-art">{% include "partials/landing/art_plan.html" %}</div></article>
+    </div>
+  </div>
+</section>
+
+{% include "landing_variants/_reviews.html" %}
+{% include "landing_variants/_faq.html" %}
+{% include "landing_variants/_final.html" with final_title="Откройте отчёт мамы Ани и решите, нужен ли такой вам" %}
+{% endblock %}

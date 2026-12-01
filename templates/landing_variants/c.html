@@ -1,0 +1,65 @@
+{% extends "landing_variants/_base.html" %}
+{% load static %}
+{% block av_body %}
+{% comment %}
+Вариант C — сначала польза: бесплатный разбор демоверсии преподавателем, слайд
+с разбором — главный артефакт. Продукт идёт вторым шагом.
+{% endcomment %}
+<section class="av-hero" aria-labelledby="av-title">
+  <div class="wrap av-hero-split av-hero-split-wide">
+    <div class="av-hero-copy">
+      <p class="av-eyebrow">Демоверсия ЕГЭ · профильная математика</p>
+      <h1 id="av-title" class="av-h1">Преподаватель разобрал все фишки заданий в&nbsp;демоверсии</h1>
+      <p class="av-lead">Короткие ролики по заданиям первой и второй части. Смотрите без регистрации, а потом узнайте, какие из этих навыков у&nbsp;вас уже есть.</p>
+      <div class="av-cta">
+        <a data-goal="cta_lessons" class="av-btn av-btn-lg av-btn-dark" href="{% url 'demo_lessons' %}">Смотреть разбор</a>
+        <a data-goal="cta_demo" class="av-btn av-btn-lg av-btn-line" href="{{ demo_urls.student }}">Демо платформы</a>
+      </div>
+    </div>
+    <a data-goal="cta_lessons" class="av-panel av-tint-lav av-sheet-stage" href="{% url 'demo_lesson' 12 %}" aria-label="Открыть разбор задания 12">
+      <img class="av-sheet" src="{% static 'img/landing/teacher-task12.webp' %}" width="1280" height="720" alt="Разбор задания 12 от преподавателя: производная, знаки производной на отрезке и наименьшее значение функции, ответ −83">
+      <span class="av-sheet-play"><svg class="ico" aria-hidden="true"><use href="#i-play"></use></svg>Задание 12</span>
+    </a>
+  </div>
+</section>
+
+<section class="av-sec av-sec-tight" aria-labelledby="av-tasks">
+  <div class="wrap">
+    <h2 id="av-tasks" class="av-h3">Задания в разборе</h2>
+    <ul class="av-chips">
+      {% for lesson in lessons %}<li><a data-goal="cta_lessons" href="{% url 'demo_lesson' lesson.number %}"><b>{{ lesson.number }}</b>{{ lesson.topic }}</a></li>{% endfor %}
+    </ul>
+  </div>
+</section>
+
+<section class="av-sec av-band" id="how" aria-labelledby="av-how">
+  <div class="wrap">
+    <div class="av-split-head">
+      <h2 id="av-how" class="av-h2">Разбор показывает, как решать. План — когда и&nbsp;что именно</h2>
+      <p class="av-lead">Матемация находит слабые навыки и раскладывает их по часам до дня экзамена.</p>
+    </div>
+    <div class="av-bento">
+      <article class="av-tile av-tile-plain step">
+        <div class="av-tile-copy"><h3>Диагностика</h3><p>Задачи первой части проверяют навыки всего экзамена.</p></div>
+        <div class="av-tile-art">{% include "partials/landing/art_diag.html" %}</div>
+      </article>
+      <article class="av-tile av-tile-plain av-tile-wide">
+        <div class="av-tile-copy"><h3>Траектория до июня</h3><p>Прогноз при текущем темпе. Пример ученицы Ани: с 52 в октябре к цели 80.</p></div>
+        <div class="av-tile-art av-tile-chart">{% include "partials/landing/chart.html" %}</div>
+      </article>
+      <article class="av-tile av-tile-plain av-tile-wide step">
+        <div class="av-tile-copy"><h3>План на ваши часы</h3><p>40–70 минут в день. Пропущенное расходится по неделе.</p></div>
+        <div class="av-tile-art">{% include "partials/landing/art_plan.html" %}</div>
+      </article>
+      <article class="av-tile av-tile-plain step">
+        <div class="av-tile-copy"><h3>Отчёт родителю</h3><p>Раз в неделю: успевает ли к цели и что мешает.</p></div>
+        <div class="av-tile-art">{% include "partials/landing/art_report.html" %}</div>
+      </article>
+    </div>
+  </div>
+</section>
+
+{% include "landing_variants/_reviews.html" %}
+{% include "landing_variants/_faq.html" %}
+{% include "landing_variants/_final.html" with final_title="Начните с разбора, продолжите по своему плану" %}
+{% endblock %}

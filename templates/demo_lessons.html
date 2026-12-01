@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Бесплатные уроки: разбор демоверсии ЕГЭ — Матемация{% endblock %}
+{% block content %}
+<section class="page-heading">
+  <div>
+    <p class="eyebrow">Бесплатно в демо</p>
+    <h1>Разбор демоверсии ЕГЭ</h1>
+    <p class="empty-copy">Преподаватель решает задания из демоверсии ФИПИ: всю первую часть и задания 13, 15 и 16 второй. Один номер — один урок: посмотрите разбор и попробуйте решить сами.</p>
+  </div>
+</section>
+{% regroup lessons by part as parts %}
+{% for group in parts %}
+<h2 class="demo-lessons-part">{% if group.grouper == 1 %}Первая часть · ответ проверяется сразу{% else %}Вторая часть · развёрнутое решение{% endif %}</h2>
+<ol class="demo-lessons">
+  {% for lesson in group.list %}
+    <li>
+      <a class="card demo-lesson-card" href="{% url 'demo_lesson' lesson.number %}">
+        <span class="demo-lesson-number num" aria-hidden="true">{{ lesson.number }}</span>
+        <span class="demo-lesson-copy">
+          <small>Задание {{ lesson.number }}</small>
+          <strong>{{ lesson.topic }}</strong>
+          {% if lesson.minutes %}<span class="muted">Разбор · {{ lesson.minutes }} мин</span>{% endif %}
+        </span>
+      </a>
+    </li>
+  {% endfor %}
+</ol>
+{% endfor %}
+{% endblock %}

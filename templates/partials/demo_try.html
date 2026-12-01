@@ -1,0 +1,24 @@
+{% comment %}
+Демо: пять задач из банка, которые гость может решить сам. Ответ проверяет
+/demo/api/check/ — попытка не записывается, правильный ответ не раскрывается.
+{% endcomment %}
+<section class="card card-wide demo-try" data-demo-try aria-labelledby="demo-try-title">
+  <div class="section-heading">
+    <div><p class="eyebrow">Попробуйте сами</p><h2 id="demo-try-title">Решите задачу — ответ проверится сразу</h2></div>
+    <span class="demo-try-count" data-demo-try-count></span>
+  </div>
+  {% for task in demo.try_tasks %}
+    <div class="demo-try-item" data-demo-try-item data-assignment-id="{{ task.id }}"{% if not forloop.first %} hidden{% endif %}>
+      <p class="demo-try-meta">{{ task.title }}</p>
+      <div class="statement">{{ task.condition|linebreaksbr }}</div>
+      {% if task.figure_svg %}<figure class="task-figure">{{ task.figure_svg }}</figure>{% endif %}
+    </div>
+  {% endfor %}
+  <form class="demo-try-form" data-demo-try-form data-assignment="{{ demo.try_tasks.0.id }}">
+    <label class="sr-only" for="demo-try-answer">Ответ</label>
+    <input id="demo-try-answer" name="answer" autocomplete="off" inputmode="decimal" placeholder="Ваш ответ">
+    <button class="button button-primary" type="submit">Проверить</button>
+    <button class="button" type="button" data-demo-try-next>Другая задача</button>
+  </form>
+  <p class="verdict" data-verdict hidden aria-live="polite"></p>
+</section>

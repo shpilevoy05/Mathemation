@@ -1,0 +1,12 @@
+Django>=5.2,<6.0
+djangorestframework>=3.15
+celery>=5.4
+redis>=5.0
+# Транспорт Redis в kombu (брокер Celery) импортирует packaging, но не объявляет
+# его зависимостью. Локально он приезжает с другими пакетами, а в чистом
+# прод-образе без него падают worker и beat.
+packaging>=24.0
+# Символьная проверка утверждений наставника (гардрейл, Matemation.md §8):
+sympy>=1.13
+# PostgreSQL driver; SQLite остаётся дефолтом без POSTGRES_DB.
+psycopg[binary]>=3.1

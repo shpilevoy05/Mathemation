@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}{{ lesson.title }} — разбор демоверсии ЕГЭ — Матемация{% endblock %}
+{% block content %}
+<a class="back-link" href="{% url 'demo_lessons' %}">← Все задания демоверсии</a>
+<div class="lesson-shell demo-lesson">
+  <header class="lesson-head">
+    <div>
+      <p class="eyebrow">Бесплатный урок · демоверсия ЕГЭ</p>
+      <h1>{{ lesson.title }}</h1>
+      <p>Преподаватель решает задание из демоверсии ФИПИ. Посмотрите разбор, затем попробуйте решить задачу сами{% if lesson.checkable %} — ответ проверится сразу{% endif %}.</p>
+    </div>
+  </header>
+
+  <section class="lesson-stage" aria-labelledby="demo-stage-video">
+    <div class="stage-head"><h2 id="demo-stage-video">Разбор</h2><span class="item-type-chip">этап 1 из 3</span></div>
+    <article class="card video-lesson">
+      <h3>{{ lesson.title }}</h3>
+      {% if lesson.minutes %}<p class="muted">Длительность: {{ lesson.minutes }} мин.</p>{% endif %}
+      {% if lesson.video_id %}
+      <div class="video-frame" data-video="{% url 'demo_lesson_playback' lesson.number %}" data-title="{{ lesson.title }}">
+        <button class="button button-primary" type="button" data-video-play>Смотреть разбор</button>
+        <p class="muted" data-video-note>Видео откроется прямо здесь.</p>
+      </div>
+      {% else %}
+      <p class="muted">Фрагмент разбора скоро появится.</p>
+      {% endif %}
+    </article>
+  </section>
+
+  <section class="lesson-stage" aria-labelledby="demo-stage-task">
+    <div class="stage-head"><h2 id="demo-stage-task">Задача</h2><span class="item-type-chip">этап 2 из 3</span></div>
+    <article class="card task-card">
+      <span class="item-type-chip phase-new">Задание {{ lesson.number }} из демоверсии</span>
+      <div class="statement">{{ lesson.statement|linebreaksbr }}</div>
+      {% if lesson.figure %}<figure class="task-figure task-figure-image demo-lesson-figure"><img src="{% static lesson.figure %}" alt="{{ lesson.figure_alt }}" loading="lazy" decoding="async"></figure>{% endif %}
+      {% if lesson.checkable %}
+      <form class="answer-row demo-lesson-form" data-demo-lesson-form data-check-url="{% url 'demo_lesson_check' lesson.number %}">
+        <label class="sr-only" for="demo-lesson-answer">Ответ</label>
+        <input id="demo-lesson-answer" name="answer" autocomplete="off" inputmode="decimal" placeholder="Ваш ответ" required>
+        <button class="button button-primary" type="submit">Проверить</button>
+      </form>
+      <p class="verdict" data-verdict hidden aria-live="polite"></p>
+      {% else %}
+      <p class="muted demo-lesson-part2">Это задание второй части: здесь важен не только ответ, но и оформление решения. В полной версии вы фотографируете решение, а эксперт проверяет его по критериям ФИПИ и показывает, где теряются баллы.</p>
+      {% endif %}
+    </article>
+  </section>
+
+  <section class="lesson-stage" aria-labelledby="demo-stage-review">
+    <div class="stage-head"><h2 id="demo-stage-review">Отработка</h2><span class="item-type-chip">этап 3 из 3</span></div>
+    <article class="card demo-lesson-locked">
+      <h3>В бесплатной демо-версии отработки нет</h3>
+      <p class="muted">В полной версии ошибки по теме возвращаются повторами через 1, 3, 7 и 30 дней, пока навык не закрепится, а план подстраивается под ваши результаты.</p>
+      {% if demo.signup_url %}<a class="button button-primary" href="{{ demo.signup_url }}">Зарегистрироваться</a>{% endif %}
+    </article>
+  </section>
+
+  <nav class="stage-actions demo-lesson-nav" aria-label="Другие задания демоверсии">
+    {% if previous %}<a class="button" href="{% url 'demo_lesson' previous.number %}">← Задание {{ previous.number }}</a>{% endif %}
+    {% if next %}<a class="button button-primary" href="{% url 'demo_lesson' next.number %}">Задание {{ next.number }} →</a>{% else %}<a class="button button-primary" href="{% url 'demo_lessons' %}">Ко всем заданиям</a>{% endif %}
+  </nav>
+</div>
+{% endblock %}

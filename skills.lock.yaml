@@ -1,0 +1,118 @@
+# Реестр вендорных скиллов (Матемация).
+# Источник правды по контенту: agent-skills/vendor/<vendor>/<skill>/.
+# Обновление: клонировать репозиторий на новом коммите, пройти аудит
+# (scripts/audit-skills.ps1 + ручной просмотр диффа), обновить commit и reviewed_at.
+# Скиллы деплоя/миграций/платежей/секретов запускаются только с явным подтверждением человека.
+#
+# vendor_dir       — каталог в agent-skills/vendor, к которому относится источник.
+# accepted_findings — базовая линия автоматического аудита
+# (scripts/lib/supply_chain_scan.py): правила, срабатывания которых разобраны
+# и приняты. Появление правила вне этого списка роняет skills-ci.ps1 —
+# так новый опасный паттерн в обновлении не проходит молча.
+
+skills:
+  - name: anthropic-core            # skill-creator, frontend-design, webapp-testing, mcp-builder
+    repository: anthropics/skills
+    commit: "fa0fa64bdc967915dc8399e803be67759e1e62b8"
+    reviewed_at: "2026-07-19"
+    audit: "чисто; grep-аудит prompt-injection/exfiltration"
+    vendor_dir: anthropic
+    accepted_findings: [AUD-010, AUD-041]  # примеры работы с файлами и ключами в инструкциях skill-creator/mcp-builder
+    enabled_for: [claude, codex]
+  - name: trailofbits-security      # audit-context-building, differential-review, insecure-defaults,
+                                    # static-analysis(+semgrep), semgrep-rule-creator, property-based-testing,
+                                    # variant-analysis, sharp-edges, modern-python
+    repository: trailofbits/skills
+    commit: "cfe5d7b1619e47fb5b38b7e2561dad7e5f1e89af"
+    reviewed_at: "2026-07-19"
+    audit: "чисто; примеры атак в референсах — обучающий контент; modern-python содержит curl|sh инструкции установки uv (не исполнять вслепую)"
+    vendor_dir: trailofbits
+    accepted_findings: [AUD-010, AUD-021, AUD-030, AUD-041]  # security-скиллы разбирают уязвимые паттерны как обучающий материал
+    enabled_for: [claude, codex]
+  - name: openai-plugins            # codex-security (8 скиллов), github/gh-fix-ci/gh-address-comments,
+                                    # frontend-app-builder, frontend-testing-debugging, shadcn-best-practices,
+                                    # figma-*, expo-*, posthog-*
+    repository: openai/plugins
+    commit: "11c74d6ba24d3a6d48f54a194cd00ef3beea18f9"
+    reviewed_at: "2026-07-19"
+    audit: "чисто"
+    vendor_dir: openai
+    accepted_findings: [AUD-010, AUD-030, AUD-041]  # инструкции инструментов и примеры небезопасного кода в codex-security
+    enabled_for: [claude, codex]
+  - name: sentry-skills             # skill-scanner, sentry-security-review*, sentry-code-review*,
+                                    # find-bugs, django-access-review, django-perf-review
+                                    # (*переименованы: конфликт со встроенными командами Claude Code)
+    repository: getsentry/skills
+    commit: "412f2368ee3ec90ce042826b57533f080d531aaf"
+    reviewed_at: "2026-07-19"
+    audit: "чисто"
+    vendor_dir: sentry
+    accepted_findings: [AUD-001, AUD-010, AUD-021, AUD-030, AUD-041, AUD-050, AUD-060]  # скиллы обзора безопасности цитируют атаки и небезопасные конфигурации
+    enabled_for: [claude, codex]
+  - name: supabase-postgres         # supabase-postgres-best-practices — СПРАВОЧНИК, не безусловный стандарт
+    repository: supabase/agent-skills
+    commit: "1ad9aaeb49caafd9e95c0a91116f71890eebbc53"
+    reviewed_at: "2026-07-19"
+    audit: "чисто; известны спорные рекомендации — сверять вручную"
+    vendor_dir: supabase
+    enabled_for: [claude, codex]
+  - name: huggingface-ml            # datasets, community-evals, trackio, llm-trainer, vision-trainer
+    repository: huggingface/skills
+    commit: "86cdeee824b73e504198b6005bb113552cdfa7ba"
+    reviewed_at: "2026-07-19"
+    audit: "чисто"
+    vendor_dir: huggingface
+    enabled_for: [claude, codex]
+  - name: duckdb-analytics          # duckdb-query, duckdb-read-file (анализ event-лога и ML-датасетов)
+    repository: duckdb/duckdb-skills
+    commit: "7feda8e01e22bc0886c86123f3884947e36d8c69"
+    reviewed_at: "2026-07-19"
+    audit: "чисто"
+    vendor_dir: duckdb
+    enabled_for: [claude, codex]
+  - name: clickhouse-analytics      # architecture-advisor, best-practices (P2 — при росте событий)
+    repository: ClickHouse/agent-skills
+    commit: "65ce71fce803014afb69279535c82c72dc55d9ba"
+    reviewed_at: "2026-07-19"
+    audit: "чисто"
+    vendor_dir: clickhouse
+    enabled_for: [claude, codex]
+  - name: vercel-react              # react-best-practices, react-native-skills (для будущих клиентов)
+    repository: vercel-labs/agent-skills
+    commit: "f8a72b9603728bb92a217a879b7e62e43ad76c81"
+    reviewed_at: "2026-07-19"
+    audit: "чисто"
+    vendor_dir: vercel
+    enabled_for: [claude, codex]
+
+  - name: elayadesign-landing       # landing-page-design, figma-designer (визуальные правила уступают matemacia-design-system)
+    repository: elayadesign/ai-design-skills
+    commit: "456d9e0d3e2d84c748bb143c6ca3d90c45e16213"
+    reviewed_at: "2026-11-29"
+    audit: "чисто; два SKILL.md без скриптов и сетевых вызовов, MIT; обновление landing-page-design — таблица стилей текста, запрет выдумывать факты на реальной странице, проверка 390px; визуальные правила конфликтуют с дизайн-системой проекта — при конфликте действует приоритет из AGENTS.md"
+    vendor_dir: elayadesign
+    enabled_for: [claude, codex]
+
+  - name: heydamir-unslop           # unslop: убирает «ИИ-шный» вид интерфейса (лендинг)
+    repository: heydamir/unslop
+    commit: "620163eedb3529d9cd23a3994ed8d287d06f760d"
+    reviewed_at: "2026-11-29"
+    audit: "чисто; CC-BY-4.0 (сохранять авторство Damir Sokolovsky); скрипты snapshot/story — локальные скриншоты и видео через Playwright и ffmpeg, сами ничего не ставят и в сеть не ходят, кроме локального сервера; Playwright в проекте не установлен — без одобрения зависимости скрипты не запускать"
+    vendor_dir: heydamir
+    accepted_findings: [AUD-010, AUD-030, AUD-081]  # CHROME_PATH из окружения, RegExp.exec, webp-референсы в references/refs
+    enabled_for: [claude, codex]
+
+  - name: benjitaylor-stageshow     # stageshow: макеты интерфейса продукта для лендинга (React)
+    repository: benjitaylor/skills
+    commit: "299140fafd08df55a9c234e610c3f64af3f45531"
+    reviewed_at: "2026-11-29"
+    audit: "чисто; MIT; кит и примеры на React/TSX — в проекте React нет, разметку и CSS переносить вручную на токены дизайн-системы; scripts/* (съёмка через playwright-core, Vite, PostCSS) требуют npm-зависимостей — без одобрения не ставить и не запускать"
+    vendor_dir: benjitaylor
+    accepted_findings: [AUD-010, AUD-020, AUD-030, AUD-031, AUD-042, AUD-071, AUD-081]  # NODE_ENV/CHROME_PATH, fetch в тексте примера, RegExp.exec, base64 PNG-иконки, подпись «~/code» на макете, «concat», картинки примеров
+    enabled_for: [claude, codex]
+
+not_found:                          # из целевого документа, репозитории не существуют/не найдены
+  - gstack (plan-eng-review, investigate, review, qa)  # подключать только после аудита, источник не найден
+  - TestMu testing pack (Playwright/API/pytest/Vitest/Detox/SmartUI)
+  - OpenAI playwright, jupyter-notebook               # отсутствуют в openai/plugins на пине
+  - Sentry sentry-workflow/fix-issues/create-alert/sdk-скиллы  # отсутствуют в getsentry/skills на пине

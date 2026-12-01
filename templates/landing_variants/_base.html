@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% load static assets %}
+{% block title %}Подготовка к профильному ЕГЭ по математике по личному плану — Матемация{% endblock %}
+{% block extra_head %}
+  {# Посадочные для рекламы: в поиске за сайт отвечает главная. #}
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="description" content="Диагностика навыков, план под ваши часы до дня ЕГЭ и честный прогноз балла каждую неделю. Посмотрите демо без регистрации.">
+  {% if og_image_url %}<meta property="og:image" content="{{ og_image_url }}">{% endif %}
+  <link rel="stylesheet" href="{% asset 'css/landing.css' %}">
+  <link rel="stylesheet" href="{% asset 'css/landing-av.css' %}">
+  <script src="{% asset 'js/landing.js' %}" defer></script>
+{% endblock %}
+{% block main_class %}landing-shell{% endblock %}
+{% block content %}
+{% comment %}
+Посадочные варианты A/B/C для сравнения конверсии рекламных кампаний
+(docs/marketing-ab.md). Дизайн — по референсу Acctual на токенах бренда
+(docs/design/landing-reference-acctual.md).
+{% endcomment %}
+<div class="lp av av-{{ variant }}">
+<a class="skip" href="#lp-main">К содержанию</a>
+{% if show_variant_switch %}
+<nav class="av-switch" aria-label="Варианты лендинга">
+  <span>Вариант</span>
+  {% for v in variants %}<a href="{% url 'landing_variant' v %}"{% if v == variant %} aria-current="page"{% endif %}>{{ v|upper }}</a>{% endfor %}
+  <a href="/">Текущий</a>
+</nav>
+{% endif %}
+{% include "landing_variants/_nav.html" %}
+<div id="lp-main">
+{% block av_body %}{% endblock %}
+</div>
+{% include "landing_variants/_footer.html" %}
+</div>
+{% endblock %}

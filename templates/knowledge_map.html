@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% load assets %}
+{% block title %}Карта навыков — Матемация{% endblock %}
+{% block content %}
+{% if not student %}<section class="empty-state"><h1>Карта навыков</h1><p>Этот раздел доступен ученикам.</p></section>{% else %}
+<div class="page-heading"><div><p class="eyebrow">Твой граф подготовки</p><h1>Карта навыков</h1><p>Задания ЕГЭ и темы внутри них: что освоено, что нужно сначала и что откроется дальше.</p></div><a class="toggle {% if ceiling_overlay %}is-on{% endif %}" href="{% if ceiling_overlay %}{% url 'knowledge_map' %}{% else %}{% url 'knowledge_map' %}?overlay=ceiling{% endif %}"><span></span>Потолок</a></div>
+{% if ceiling_overlay %}<p class="notice">Красный пунктир — темы, которые при текущем темпе не успеть к экзамену.</p>{% endif %}
+{{ map|json_script:"map-data" }}
+<svg class="kmap-defs" width="0" height="0" aria-hidden="true" focusable="false"><defs>
+  <marker id="kmap-arw-hard" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z"/></marker>
+  <marker id="kmap-arw-sup" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z"/></marker>
+</defs></svg>
+
+<div class="kmap" data-kmap data-overlay="{{ ceiling_overlay|yesno:'1,0' }}">
+  {% if map.tasks %}
+  <div class="view-switch kmap-tabs" role="tablist" aria-label="Вид карты">
+    <button type="button" role="tab" data-kmap-tab="graph" aria-selected="true" aria-controls="kmap-graph">Граф</button>
+    <button type="button" role="tab" data-kmap-tab="tasks" aria-selected="false" aria-controls="kmap-tasks">По заданиям</button>
+  </div>
+
+  <section class="kmap-panelset" id="kmap-graph" role="tabpanel" data-kmap-panel="graph">
+    <div class="kmap-gwrap">
+      <div class="kmap-stage">
+        <svg aria-label="Граф заданий ЕГЭ: слева направо — порядок подготовки"><g class="kmap-cam"><g class="kmap-halo"></g><g class="kmap-edges"></g><g class="kmap-nodes"></g></g></svg>
+        <div class="kmap-crumbs"></div>
+        <div class="kmap-ctl">
+          <button type="button" data-zoom-in aria-label="Приблизить">+</button>
+          <button type="button" data-zoom-out aria-label="Отдалить">−</button>
+          <button type="button" data-fit aria-label="Вписать граф">⤢</button>
+        </div>
+        <div class="kmap-legend">
+          <span><svg viewBox="0 0 24 8"><line x1="0" y1="4" x2="24" y2="4" class="lg-hard"/></svg>обязательно</span>
+          <span><svg viewBox="0 0 24 8"><line x1="0" y1="4" x2="24" y2="4" class="lg-soft"/></svg>желательно</span>
+          <span class="opt"><svg viewBox="0 0 24 8"><line x1="0" y1="4" x2="24" y2="4" class="lg-sup"/></svg>поддерживает</span>
+          <span class="opt"><svg viewBox="0 0 24 8"><line x1="0" y1="4" x2="24" y2="4" class="lg-rel"/></svg>близкая тема</span>
+          <span><i class="lg-dot s-mastered"></i>освоено</span>
+          <span><i class="lg-dot s-in_progress"></i>в процессе</span>
+          <span><i class="lg-dot s-available"></i>можно начинать</span>
+          <span class="opt"><i class="lg-dot s-decayed"></i>подзабылось</span>
+          <span class="opt"><i class="lg-dot portal"></i>тема другого задания</span>
+        </div>
+      </div>
+      <aside class="kmap-panel" aria-live="polite"><button type="button" class="kmap-panel-close" aria-label="Закрыть">×</button><div class="kmap-panel-body"></div></aside>
+    </div>
+    <p class="disclaimer">Перетаскивайте холст, колесо или щипок — масштаб. Нажмите на задание, чтобы провалиться в его темы; Esc или «← Все задания» — назад.</p>
+  </section>
+
+  <section class="kmap-panelset" id="kmap-tasks" role="tabpanel" data-kmap-panel="tasks" hidden>
+    <div class="kmap-a-head"></div>
+    <div class="kmap-a-wrap"><div class="kmap-a-list"></div><aside class="kmap-a-detail card" aria-live="polite"></aside></div>
+  </section>
+  {% else %}
+  <section class="empty-state"><p>Структура экзамена ещё не загружена — карта появится, когда администратор её включит.</p></section>
+  {% endif %}
+</div>
+<noscript><p class="notice">Карта навыков работает с включённым JavaScript.</p></noscript>
+<script src="{% asset 'js/knowledge-map.js' %}" defer></script>
+{% endif %}{% endblock %}
