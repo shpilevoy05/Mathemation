@@ -110,7 +110,7 @@ def _seed_pricing(report: ReferenceSeedReport) -> None:
          "Разбор второй части живым экспертом сверх лимита тарифа, срок — 24 часа."),
         ("extra-hints", AddOn.Kind.MENTOR_HINTS, "Пакет подсказок наставника",
          490, 50, "подсказок",
-         "50 наводящих подсказок сверх месячного лимита. Готовых решений наставник не выдаёт."),
+         "50 наводящих подсказок сверх дневного лимита тарифа. Готовых решений наставник не выдаёт."),
     ]
     for order, (code, kind, title, price, quantity, unit, description) in enumerate(addons):
         _, created = AddOn.objects.update_or_create(
